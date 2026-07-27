@@ -114,3 +114,25 @@ export async function assignRole(userId: string, roleId: string) {
   });
   refresh();
 }
+
+/**
+ * Link a login account to a person record. Without this the driver app cannot
+ * tell which machine, papers or safety score belong to whoever signed in.
+ */
+export async function linkUserToDriver(userId: string, driverId: string) {
+  if (driverId) {
+    // The relation is one-to-one, so free the person from any other login first.
+    const held = await db.user.findFirst({ where: { driverId, NOT: { id: userId } } });
+    if (held) await db.user.update({ where: { id: held.id }, data: { driverId: null } });
+  }
+  const [u, d] = await Promise.all([
+    db.user.update({ where: { id: userId }, data: { driverId: driverId || null } }),
+    driverId ? db.driver.findUnique({ where: { id: driverId } }) : null,
+  ]);
+  await audit({
+    action: "UPDATE", module: "ADMIN", entity: "User", entityId: userId,
+    summary: `${u.name} linked to person record ${d?.name ?? "(none)"}`,
+  });
+  revalidatePath("/admin/roles");
+  revalidatePath("/users");
+}

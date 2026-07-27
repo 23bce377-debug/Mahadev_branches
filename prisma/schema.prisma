@@ -21,6 +21,12 @@ model User {
   roleRef   Role?    @relation(fields: [roleId], references: [id])
   active    Boolean  @default(true)
   lastLogin DateTime?
+  /// Explicit link to the person record. Matching a login to a person by name
+  /// is brittle — "Demo Driver" and "Demo" are the same human and different
+  /// strings — so the driver app resolves through this, falling back to a name
+  /// match only for accounts created before the link existed.
+  driverId  String?  @unique
+  driverRef Driver?  @relation(fields: [driverId], references: [id])
 }
 
 model Project {
@@ -138,6 +144,7 @@ model Driver {
   weighTickets     WeighbridgeTicket[]
   attendanceLog    Attendance[]
   documents        PersonDocument[]
+  loginAccount     User?
   // ---- M2 master data ----
   employmentType   String   @default("OWN") // OWN | CONTRACTOR
   contractorName   String?

@@ -4,7 +4,7 @@ import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { seedRoles, saveRole, deleteRole, assignRole } from "@/app/(app)/admin/actions";
+import { seedRoles, saveRole, deleteRole, assignRole, linkUserToDriver } from "@/app/(app)/admin/actions";
 import { saveTicket, deleteTicket } from "@/app/(app)/weighbridge/actions";
 import { permissionsByModule, PERMISSIONS } from "@/lib/rbac";
 import { MATERIALS } from "@/lib/weighbridge";
@@ -160,6 +160,22 @@ export function AssignRoleSelect({ userId, roleId, roles }: { userId: string; ro
     >
       <option value="">— No role —</option>
       {roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+    </select>
+  );
+}
+
+export function LinkDriverSelect({ userId, driverId, drivers }: { userId: string; driverId: string | null; drivers: Opt[] }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <select
+      defaultValue={driverId ?? ""}
+      disabled={pending}
+      onChange={(e) => start(async () => { await linkUserToDriver(userId, e.target.value); router.refresh(); })}
+      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none focus:border-brand-400"
+    >
+      <option value="">— Not linked —</option>
+      {drivers.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
     </select>
   );
 }

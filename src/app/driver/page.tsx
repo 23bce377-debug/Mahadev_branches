@@ -21,8 +21,12 @@ export default async function DriverPortal() {
     getDieselRate(),
   ]);
 
-  // Match the signed-in user to a driver record by name, then find their machine.
-  const me = await db.driver.findFirst({ where: { name: user.name } });
+  // Resolve the signed-in login to a person record. The explicit link is
+  // authoritative; the name match is only a fallback for accounts created before
+  // that link existed, because matching humans by name string is brittle —
+  // "Demo Driver" and "Demo" are one person and two strings.
+  const account = await db.user.findUnique({ where: { id: user.id }, include: { driverRef: true } });
+  const me = account?.driverRef ?? (await db.driver.findFirst({ where: { name: user.name } }));
   const myAsset = me ? assets.find((a) => a.driverId === me.id) ?? null : null;
 
   const [violations, competencies, myDocs, mySchedules] = await Promise.all([

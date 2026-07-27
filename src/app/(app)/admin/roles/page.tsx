@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { Card, SectionTitle, Badge, StatCard } from "@/components/ui";
-import { SeedRolesButton, RoleForm, AssignRoleSelect, DeleteRoleButton } from "@/components/AdminWeighForms";
+import { SeedRolesButton, RoleForm, AssignRoleSelect, DeleteRoleButton, LinkDriverSelect } from "@/components/AdminWeighForms";
 import { sodViolations, PERMISSIONS, ALL_CODES, type RoleLite } from "@/lib/rbac";
 import { inr, num } from "@/lib/utils";
 import { ShieldCheck, TriangleAlert, Users, KeyRound } from "lucide-react";
@@ -13,6 +13,8 @@ export default async function RolesPage() {
     db.role.findMany({ include: { _count: { select: { users: true } } }, orderBy: { name: "asc" } }),
     db.user.findMany({ include: { roleRef: true }, orderBy: { name: "asc" } }),
   ]);
+  const people = await db.driver.findMany({ orderBy: { name: "asc" } });
+  const driverOpts = people.map((d) => ({ id: d.id, label: `${d.empCode} — ${d.name}` }));
 
   const lites: RoleLite[] = roles.map((r) => ({
     name: r.name, label: r.label,
@@ -149,6 +151,7 @@ export default async function RolesPage() {
                 <th className="px-5 py-3 font-medium">Email</th>
                 <th className="px-5 py-3 font-medium">Legacy Role</th>
                 <th className="px-5 py-3 font-medium">Assigned Role</th>
+                <th className="px-5 py-3 font-medium">Person Record</th>
                 <th className="px-5 py-3 text-right font-medium">Approval Limit</th>
               </tr>
             </thead>
@@ -160,6 +163,12 @@ export default async function RolesPage() {
                   <td className="px-5 py-3"><Badge color="bg-slate-100 text-slate-600 ring-slate-500/20">{u.role}</Badge></td>
                   <td className="px-5 py-3">
                     {roles.length > 0 ? <AssignRoleSelect userId={u.id} roleId={u.roleId} roles={roleOpts} /> : <span className="text-xs text-slate-400">install roles first</span>}
+                  </td>
+                  <td className="px-5 py-3">
+                    <LinkDriverSelect userId={u.id} driverId={u.driverId} drivers={driverOpts} />
+                    {u.role === "Driver" && !u.driverId && (
+                      <p className="mt-0.5 text-[11px] text-rose-600">Driver app shows nothing until this is linked.</p>
+                    )}
                   </td>
                   <td className="px-5 py-3 text-right text-slate-600">{u.roleRef?.approvalLimit ? inr(u.roleRef.approvalLimit, { compact: true }) : "—"}</td>
                 </tr>
