@@ -29,6 +29,8 @@ import {
   CircleDot,
   IdCard,
   FileWarning,
+  KeyRound,
+  ScrollText,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -56,6 +58,7 @@ const NAV = [
       { href: "/fuel/reconciliation", label: "Fuel Reconciliation", icon: Scale },
       { href: "/fuel/anomalies", label: "Fuel Anomalies", icon: ShieldAlert },
       { href: "/production", label: "Production & Output", icon: Boxes },
+      { href: "/weighbridge", label: "Weighbridge", icon: Scale },
       { href: "/hire", label: "Hire & Contractors", icon: Handshake },
       { href: "/hire/invoices", label: "Invoice Verification", icon: FileCheck2 },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },
@@ -79,7 +82,11 @@ const NAV = [
   },
   {
     group: "Admin",
-    items: [{ href: "/users", label: "Users & Access", icon: UserCog }],
+    items: [
+      { href: "/users", label: "Users & Access", icon: UserCog },
+      { href: "/admin/roles", label: "Roles & Permissions", icon: KeyRound },
+      { href: "/admin/audit", label: "Audit Log", icon: ScrollText },
+    ],
   },
 ];
 

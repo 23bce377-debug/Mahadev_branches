@@ -13,9 +13,14 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String
-  role      String   // Admin, FleetManager, SiteManager, Finance, Workshop
-  password  String   // demo only (plaintext) — trial app
+  role      String   // legacy string role, kept so existing logins keep working
+  password  String   // bcrypt hashed
   createdAt DateTime @default(now())
+  // ---- M0 ----
+  roleId    String?
+  roleRef   Role?    @relation(fields: [roleId], references: [id])
+  active    Boolean  @default(true)
+  lastLogin DateTime?
 }
 
 model Project {
@@ -39,6 +44,7 @@ model Project {
   fraudCases  FraudCase[]
   production  ProductionLog[]
   revenues    ProjectRevenue[]
+  weighTickets WeighbridgeTicket[]
 }
 
 model Asset {
@@ -82,6 +88,7 @@ model Asset {
   tyres           Tyre[]
   components      MajorComponent[]
   violations      Violation[]
+  weighTickets    WeighbridgeTicket[]
   // ---- M7 depreciation ----
   depMethod       String   @default("SLM") // SLM | WDV
   usefulLifeYears Int      @default(8)
@@ -110,6 +117,7 @@ model Driver {
   production       ProductionLog[]
   competencies     Competency[]
   violations       Violation[]
+  weighTickets     WeighbridgeTicket[]
 }
 
 model Trip {
@@ -226,6 +234,84 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ============ M0 — Identity, RBAC, Audit & Configuration ============ */
+
+/// A role is a named bundle of permissions. Stored as data so the client can
+/// create roles without a redeploy; system roles are protected from deletion.
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  label       String
+  description String?
+  isSystem    Boolean  @default(false)
+  /// Newline-separated permission codes (module.action).
+  permissions String   @default("")
+  /// Rupee ceiling this role may approve without escalation. 0 = no approval rights.
+  approvalLimit Float  @default(0)
+  users       User[]
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
+/// Tamper-evident record of who did what. Append-only by convention: nothing in
+/// the app updates or deletes these rows, which is what makes the log worth having.
+model AuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String?
+  actorRole  String?
+  action     String   // CREATE | UPDATE | DELETE | APPROVE | LOGIN | LOGOUT | EXPORT | CONFIG
+  module     String   // FUEL | HIRE | MAINTENANCE | COMPLIANCE | ADMIN | ...
+  entity     String?  // model name
+  entityId   String?
+  summary    String
+  /// JSON snapshot of what changed, for disputes months later.
+  changes    String?
+  ip         String?
+  at         DateTime @default(now())
+
+  @@index([at])
+  @@index([module, at])
+  @@index([actorId, at])
+}
+
+/* ==================== M24 — Weighbridge Reconciliation ==================== */
+
+/// A weighbridge slip. Dispatch tickets are matched to receipt tickets so
+/// material that leaves a quarry but never arrives at site becomes visible.
+model WeighbridgeTicket {
+  id           String   @id @default(cuid())
+  ticketNo     String   @unique
+  kind         String   // DISPATCH | RECEIPT
+  date         DateTime @default(now())
+  assetId      String?
+  asset        Asset?   @relation(fields: [assetId], references: [id])
+  driverId     String?
+  driver       Driver?  @relation(fields: [driverId], references: [id])
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  material     String
+  grossKg      Float    @default(0)
+  tareKg       Float    @default(0)
+  netKg        Float    @default(0)
+  fromLocation String?
+  toLocation   String?
+  vendor       String?
+  /// Links a receipt back to the dispatch ticket it answers.
+  pairedTicketNo String?
+  billedKg     Float    @default(0)
+  rate         Float    @default(0)
+  amount       Float    @default(0)
+  photo        String?
+  recordedBy   String?
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([kind, date])
+  @@index([material, date])
+  @@index([pairedTicketNo])
 }
 
 /* ============ M12 — Driver / Operator Management & Safety ============ */
