@@ -17,16 +17,19 @@ Install page (share this with the team / scan to install):
 
 ---
 
-## 🔑 Login credentials (CHANGE AFTER HANDOVER)
+## 🔑 Login credentials
 
 | Role | Email | Password |
 |------|-------|----------|
-| **Administrator** (full ERP) | `administrator@madevcons.com` | `Mahadev@2026` |
-| **Driver** (fuel/repair only) | `driver@mahadev.com` | `Driver@2026` |
-| Driver (extra account) | `rohitjangid060871@gmail.com` | `Driver@2026` |
+| **Administrator** (full ERP) | `administrator@madevcons.com` | issued separately |
+| **Driver** (fuel/repair only) | `driver@mahadev.com` | issued separately |
 
-> The admin can add/remove driver logins under **Users & Access**.
-> ⚠️ These are trial passwords — please change them before real use.
+> Passwords are **not recorded in this document**. The original trial passwords were
+> rotated on 2026-07-27 and are no longer valid. Current credentials are handed over
+> directly and should be stored in a password manager, not in a file or a chat.
+>
+> The admin can add and remove logins under **Users & Access**, and assign what each
+> role may do under **Roles & Permissions**.
 
 ---
 

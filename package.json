@@ -10,7 +10,9 @@
     "postinstall": "prisma generate",
     "seed": "node prisma/seed.mjs",
     "setup": "prisma generate && prisma db push && node prisma/seed.mjs",
-    "db:deploy": "prisma db push && node prisma/seed.mjs"
+    "db:deploy": "prisma db push && node prisma/seed.mjs",
+    "backup": "./scripts-backup.sh",
+    "setup:production": "node prisma/setup-production.mjs"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"

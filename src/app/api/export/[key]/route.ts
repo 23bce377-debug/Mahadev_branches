@@ -5,10 +5,25 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-/** CSV export. Auth-gated — these files contain the client's commercial data. */
+/**
+ * CSV export. These files contain the client's commercial data — vendor rates,
+ * fuel spend, staff records — so they are gated on the `reports.export`
+ * permission, not merely on being signed in. Exports are written to the audit
+ * log because "who took a copy of the vendor rates" is a question that gets
+ * asked after someone leaves.
+ */
 export async function GET(req: Request, ctx: { params: Promise<{ key: string }> }) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  // Falls back to the legacy role string when roles have not been installed yet,
+  // so the export keeps working for Admin during setup.
+  const user = await db.user.findUnique({ where: { id: session.id }, include: { roleRef: true } });
+  const perms = user?.roleRef?.permissions.split("\n").filter(Boolean) ?? [];
+  const allowed = perms.includes("*") || perms.includes("reports.export") || (perms.length === 0 && user?.role === "Admin");
+  if (!allowed) {
+    return NextResponse.json({ error: "Your role does not permit data export." }, { status: 403 });
+  }
 
   const { key } = await ctx.params;
   let rows: Record<string, unknown>[] = [];
@@ -114,6 +129,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ key: string }> 
     default:
       return NextResponse.json({ error: "Unknown report" }, { status: 404 });
   }
+
+  await db.auditEvent.create({
+    data: {
+      actorId: session.id, actorName: session.name, actorRole: session.role,
+      action: "EXPORT", module: "REPORTS", entity: key,
+      summary: `Exported ${rows.length} rows of ${key}`,
+    },
+  });
 
   const csv = toCsv(rows);
   const stamp = new Date().toISOString().slice(0, 10);

@@ -46,3 +46,6 @@ next-env.d.ts
 
 # stale SQLite db from the pre-Postgres trial (app now uses Neon/Postgres)
 prisma/*.db
+
+# rotated production credentials — never commit
+CREDENTIALS.local.json
