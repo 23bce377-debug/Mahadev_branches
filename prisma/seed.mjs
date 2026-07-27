@@ -1,0 +1,282 @@
+import { PrismaClient } from "@prisma/client";
+const db = new PrismaClient();
+
+const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = (arr) => arr[rand(0, arr.length - 1)];
+const daysFromNow = (d) => new Date(Date.now() + d * 86400000);
+const hoursAgo = (h) => new Date(Date.now() - h * 3600000);
+
+async function main() {
+  console.log("Clearing...");
+  await db.costTransaction.deleteMany();
+  await db.alert.deleteMany();
+  await db.complianceDoc.deleteMany();
+  await db.workOrder.deleteMany();
+  await db.fuelTransaction.deleteMany();
+  await db.fuelTank.deleteMany();
+  await db.trip.deleteMany();
+  await db.asset.deleteMany();
+  await db.driver.deleteMany();
+  await db.project.deleteMany();
+  await db.user.deleteMany();
+
+  // Single operator account — one person manages everything
+  await db.user.create({
+    data: { email: "admin@mahadev.com", name: "Rohit Jangid", role: "Admin", password: "admin123" },
+  });
+
+  // Projects (Indian highway/infra sites)
+  const projectSeed = [
+    { code: "NH48-PUN", name: "NH-48 Pune–Satara 6-Laning", location: "Pune, Maharashtra", client: "NHAI", budget: 8400000000, spent: 5230000000, lat: 18.52, lng: 73.85 },
+    { code: "EXP-DME", name: "Delhi–Mumbai Expressway Pkg-12", location: "Vadodara, Gujarat", client: "NHAI", budget: 12600000000, spent: 4100000000, lat: 22.31, lng: 73.18 },
+    { code: "RRR-HYD", name: "Hyderabad Regional Ring Road", location: "Hyderabad, Telangana", client: "HMDA", budget: 5600000000, spent: 3890000000, lat: 17.38, lng: 78.48 },
+    { code: "BLR-MET", name: "Bengaluru Metro Phase-3 Civil", location: "Bengaluru, Karnataka", client: "BMRCL", budget: 4200000000, spent: 1560000000, lat: 12.97, lng: 77.59 },
+    { code: "JPR-BYP", name: "Jaipur Ring Road Bypass", location: "Jaipur, Rajasthan", client: "RSRDC", budget: 3100000000, spent: 2740000000, lat: 26.91, lng: 75.78 },
+  ];
+  const projects = [];
+  for (const p of projectSeed) projects.push(await db.project.create({ data: p }));
+
+  // Drivers / Operators
+  const firstNames = ["Ramesh", "Suresh", "Mahesh", "Vijay", "Deepak", "Arjun", "Sanjay", "Manoj", "Prakash", "Rakesh", "Dinesh", "Mukesh", "Naresh", "Vikram", "Sunil", "Anil", "Ravi", "Ashok", "Gopal", "Hari", "Kiran", "Lalit", "Mohan", "Nitin", "Pankaj"];
+  const lastNames = ["Yadav", "Singh", "Patil", "Kumar", "Reddy", "Verma", "Sharma", "Gupta", "Jadhav", "Naik", "Rao", "Chauhan", "Pawar", "Mishra"];
+  const drivers = [];
+  for (let i = 0; i < 30; i++) {
+    const isOp = i % 3 === 0;
+    const exp = daysFromNow(rand(-20, 400));
+    drivers.push(
+      await db.driver.create({
+        data: {
+          empCode: `EMP-${1000 + i}`,
+          name: `${pick(firstNames)} ${pick(lastNames)}`,
+          phone: `9${rand(100000000, 999999999)}`,
+          type: isOp ? "OPERATOR" : "DRIVER",
+          licenseNo: `MH${rand(10, 49)} ${rand(2015, 2022)}${rand(1000000, 9999999)}`,
+          licenseExpiry: exp,
+          certifications: isOp ? pick(["Excavator L3", "Crane Operator", "Grader Certified", "Roller Certified"]) : "HMV",
+          safetyScore: rand(58, 98),
+          performanceScore: rand(60, 97),
+          attendance: rand(78, 100),
+          status: "Active",
+        },
+      })
+    );
+  }
+
+  // Assets
+  const classes = [
+    { c: "DUMPER", cat: "VEHICLE", meter: "ODOMETER", makes: [["Tata", "Signa 2823.K"], ["Ashok Leyland", "U-3518"]], cap: 300 },
+    { c: "TIPPER", cat: "VEHICLE", meter: "ODOMETER", makes: [["BharatBenz", "2823C"], ["Tata", "Prima 2830.K"]], cap: 290 },
+    { c: "EXCAVATOR", cat: "EQUIPMENT", meter: "SMU", makes: [["Caterpillar", "320D2"], ["JCB", "JS220"], ["Komatsu", "PC210"]], cap: 400 },
+    { c: "BACKHOE", cat: "EQUIPMENT", meter: "SMU", makes: [["JCB", "3DX"], ["CASE", "770"]], cap: 130 },
+    { c: "GRADER", cat: "EQUIPMENT", meter: "SMU", makes: [["Caterpillar", "120K"], ["LeeBoy", "G7820"]], cap: 320 },
+    { c: "ROLLER", cat: "EQUIPMENT", meter: "SMU", makes: [["JCB", "VMT330"], ["Caterpillar", "CS11"]], cap: 240 },
+    { c: "CRANE", cat: "EQUIPMENT", meter: "SMU", makes: [["ACE", "NX140"], ["Escorts", "F15"]], cap: 280 },
+    { c: "TRANSIT_MIXER", cat: "VEHICLE", meter: "ODOMETER", makes: [["Tata", "LPK 2518"], ["Ashok Leyland", "2518"]], cap: 250 },
+    { c: "WATER_TANKER", cat: "VEHICLE", meter: "ODOMETER", makes: [["Tata", "LPT 1613"], ["Ashok Leyland", "1616"]], cap: 200 },
+    { c: "TRUCK", cat: "VEHICLE", meter: "ODOMETER", makes: [["Tata", "LPT 3118"], ["BharatBenz", "3528C"]], cap: 365 },
+    { c: "PICKUP", cat: "VEHICLE", meter: "ODOMETER", makes: [["Mahindra", "Bolero Pik-Up"], ["Tata", "Yodha"]], cap: 60 },
+  ];
+  const owns = ["OWNED", "OWNED", "OWNED", "LEASED", "HIRED", "CONTRACTOR"];
+  const statuses = ["Active", "Active", "Active", "Idle", "Under-Maintenance", "In-Transit", "Breakdown"];
+  const assets = [];
+  let n = 1;
+  for (const cls of classes) {
+    const count = cls.cat === "EQUIPMENT" ? rand(4, 6) : rand(3, 5);
+    for (let i = 0; i < count; i++) {
+      const proj = pick(projects);
+      const make = pick(cls.makes);
+      const status = pick(statuses);
+      const meterVal = cls.meter === "SMU" ? rand(800, 14000) : rand(20000, 280000);
+      const a = await db.asset.create({
+        data: {
+          code: `${cls.c.slice(0, 3)}-${String(n).padStart(3, "0")}`,
+          registrationNo: cls.cat === "VEHICLE" ? `${pick(["MH", "GJ", "TS", "KA", "RJ"])}${rand(10, 49)} ${pick(["AB", "CD", "EF", "GH"])} ${rand(1000, 9999)}` : null,
+          name: `${make[0]} ${make[1]}`,
+          assetClass: cls.c,
+          category: cls.cat,
+          ownershipType: pick(owns),
+          make: make[0],
+          model: make[1],
+          yearMfg: rand(2016, 2024),
+          primaryMeter: cls.meter,
+          meterValue: meterVal,
+          fuelCapacity: cls.cap,
+          status,
+          healthScore: status === "Breakdown" ? rand(25, 45) : status === "Under-Maintenance" ? rand(40, 65) : rand(62, 98),
+          utilization: status === "Idle" ? rand(5, 25) : rand(45, 92),
+          lat: proj.lat + (Math.random() - 0.5) * 0.15,
+          lng: proj.lng + (Math.random() - 0.5) * 0.15,
+          speed: status === "Active" && cls.cat === "VEHICLE" ? rand(0, 65) : 0,
+          lastSeen: hoursAgo(rand(0, status === "Breakdown" ? 30 : 3)),
+          acquisitionCost: cls.cat === "EQUIPMENT" ? rand(4000000, 28000000) : rand(2500000, 9000000),
+          projectId: proj.id,
+          driverId: pick(drivers).id,
+        },
+      });
+      assets.push(a);
+      n++;
+    }
+  }
+
+  // Fuel tanks
+  for (const p of projects) {
+    await db.fuelTank.create({ data: { name: `Site Diesel Tank — ${p.code}`, location: p.location, capacity: 20000, currentLevel: rand(3000, 18000) } });
+  }
+
+  // Fuel transactions (last 30 days, some anomalies)
+  for (let d = 0; d < 30; d++) {
+    const dailyIssues = rand(8, 16);
+    for (let i = 0; i < dailyIssues; i++) {
+      const a = pick(assets);
+      const qty = rand(40, 220);
+      const anomaly = Math.random() < 0.08;
+      const sensorRise = anomaly ? qty * (0.55 + Math.random() * 0.2) : qty * (0.95 + Math.random() * 0.08);
+      const variancePct = ((qty - sensorRise) / qty) * 100;
+      await db.fuelTransaction.create({
+        data: {
+          type: "ISSUE",
+          assetId: a.id,
+          projectId: a.projectId,
+          quantity: qty,
+          rate: 92.5,
+          amount: qty * 92.5,
+          meterValue: a.meterValue,
+          sensorRise: Math.round(sensorRise),
+          variancePct: Math.round(variancePct * 10) / 10,
+          anomaly,
+          geofenceOk: !anomaly || Math.random() > 0.5,
+          date: hoursAgo(d * 24 + rand(0, 23)),
+        },
+      });
+    }
+    if (d % 3 === 0) {
+      const p = pick(projects);
+      const q = rand(5000, 12000);
+      await db.fuelTransaction.create({ data: { type: "RECEIPT", projectId: p.id, quantity: q, rate: 91.8, amount: q * 91.8, date: hoursAgo(d * 24) } });
+    }
+  }
+
+  // Trips (last 14 days)
+  for (let d = 0; d < 14; d++) {
+    for (let i = 0; i < rand(15, 30); i++) {
+      const a = pick(assets);
+      const isVeh = a.category === "VEHICLE";
+      const eng = rand(4, 11);
+      await db.trip.create({
+        data: {
+          assetId: a.id,
+          driverId: a.driverId,
+          projectId: a.projectId,
+          startTime: hoursAgo(d * 24 + rand(4, 12)),
+          endTime: hoursAgo(d * 24 + rand(0, 3)),
+          distanceKm: isVeh ? rand(40, 320) : 0,
+          engineHours: eng,
+          idleHours: Math.round(eng * (0.1 + Math.random() * 0.3) * 10) / 10,
+          tonnage: isVeh && (a.assetClass === "DUMPER" || a.assetClass === "TIPPER") ? rand(80, 260) : 0,
+          gpsVerified: Math.random() > 0.05,
+          status: "Completed",
+        },
+      });
+    }
+  }
+
+  // Work orders
+  const woTypes = ["PM", "BREAKDOWN", "REPAIR"];
+  const woDesc = ["250-hr service — oil & filters", "Hydraulic hose replacement", "Brake system overhaul", "Engine overheating diagnosis", "Track/undercarriage inspection", "Transmission repair", "AC & electrical fix", "Tyre replacement (set)", "Coolant leak repair", "Alternator replacement"];
+  for (let i = 0; i < 45; i++) {
+    const a = pick(assets);
+    const type = pick(woTypes);
+    const status = pick(["Open", "In-Progress", "Completed", "Completed", "Closed"]);
+    const parts = rand(2000, 180000);
+    const labor = rand(1500, 40000);
+    const done = status === "Completed" || status === "Closed";
+    await db.workOrder.create({
+      data: {
+        woNo: `WO-${2026}${String(1000 + i)}`,
+        assetId: a.id,
+        projectId: a.projectId,
+        type,
+        priority: type === "BREAKDOWN" ? pick(["High", "Critical"]) : pick(["Low", "Medium", "High"]),
+        status,
+        description: pick(woDesc),
+        laborCost: labor,
+        partsCost: parts,
+        totalCost: parts + labor,
+        downtimeHrs: done ? rand(2, 72) : rand(1, 20),
+        warranty: Math.random() < 0.15,
+        reportedAt: hoursAgo(rand(2, 600)),
+        completedAt: done ? hoursAgo(rand(1, 100)) : null,
+      },
+    });
+  }
+
+  // Compliance docs
+  const docTypes = ["RC", "Insurance", "Fitness", "Permit", "PUC", "RoadTax"];
+  for (const a of assets) {
+    for (const dt of docTypes) {
+      if (a.category === "EQUIPMENT" && (dt === "Permit" || dt === "RoadTax")) continue;
+      const exp = daysFromNow(rand(-25, 365));
+      const days = (exp - Date.now()) / 86400000;
+      await db.complianceDoc.create({
+        data: {
+          assetId: a.id,
+          docType: dt,
+          number: `${dt.slice(0, 3).toUpperCase()}-${rand(100000, 999999)}`,
+          issueDate: daysFromNow(-rand(200, 600)),
+          expiryDate: exp,
+          status: days < 0 ? "Expired" : days < 30 ? "Expiring" : "Valid",
+        },
+      });
+    }
+  }
+
+  // Alerts (derived from anomalies + compliance + breakdowns)
+  const anomFuel = await db.fuelTransaction.findMany({ where: { anomaly: true }, include: { asset: true }, take: 12 });
+  for (const f of anomFuel) {
+    await db.alert.create({ data: { category: "Fuel", severity: "Critical", title: "Fuel diversion suspected", message: `Issued ${f.quantity}L but sensor rise only ${f.sensorRise}L (${f.variancePct}% variance) on ${f.asset?.code}`, assetId: f.assetId, status: "Open", createdAt: f.date } });
+  }
+  const expiring = await db.complianceDoc.findMany({ where: { status: { in: ["Expiring", "Expired"] } }, include: { asset: true }, take: 15 });
+  for (const c of expiring) {
+    await db.alert.create({ data: { category: "Compliance", severity: c.status === "Expired" ? "Critical" : "Warning", title: `${c.docType} ${c.status}`, message: `${c.docType} ${c.number} for ${c.asset?.code} expires ${c.expiryDate.toISOString().slice(0, 10)}`, assetId: c.assetId, status: "Open" } });
+  }
+  const broken = assets.filter((a) => a.status === "Breakdown").slice(0, 6);
+  for (const a of broken) {
+    await db.alert.create({ data: { category: "Maintenance", severity: "Critical", title: "Asset breakdown", message: `${a.code} (${a.name}) reported breakdown — health score ${a.healthScore}`, assetId: a.id, status: "Open" } });
+  }
+  for (const a of assets.filter((a) => a.utilization < 25).slice(0, 8)) {
+    await db.alert.create({ data: { category: "Idle", severity: "Warning", title: "Under-utilized asset", message: `${a.code} utilization at ${a.utilization}% — consider redeployment`, assetId: a.id, status: "Open" } });
+  }
+  for (const drv of drivers.filter((d) => d.safetyScore < 65).slice(0, 6)) {
+    await db.alert.create({ data: { category: "Driver", severity: "Warning", title: "Low driver safety score", message: `${drv.name} (${drv.empCode}) safety score ${drv.safetyScore} — coaching recommended`, driverId: drv.id, status: "Open" } });
+  }
+
+  // Cost transactions (6 months, by head)
+  const heads = ["FUEL", "MAINTENANCE", "TYRE", "OPERATOR", "INSURANCE", "DEPRECIATION", "EMI", "TOLL", "HIRE"];
+  const now = new Date();
+  for (let m = 5; m >= 0; m--) {
+    const dt = new Date(now.getFullYear(), now.getMonth() - m, 15);
+    const period = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    for (const a of assets) {
+      for (const head of heads) {
+        let base = 0;
+        if (head === "FUEL") base = rand(80000, 400000);
+        else if (head === "MAINTENANCE") base = rand(10000, 120000);
+        else if (head === "OPERATOR") base = rand(25000, 45000);
+        else if (head === "DEPRECIATION") base = Math.round(a.acquisitionCost / 84);
+        else if (head === "EMI") base = a.ownershipType === "LEASED" ? rand(60000, 180000) : 0;
+        else if (head === "HIRE") base = a.ownershipType === "HIRED" || a.ownershipType === "CONTRACTOR" ? rand(120000, 350000) : 0;
+        else base = rand(3000, 30000);
+        if (base > 0) await db.costTransaction.create({ data: { assetId: a.id, projectId: a.projectId, costHead: head, amount: base, period, date: dt } });
+      }
+    }
+  }
+
+  const counts = {
+    users: await db.user.count(), projects: projects.length, assets: assets.length, drivers: drivers.length,
+    trips: await db.trip.count(), fuel: await db.fuelTransaction.count(), workOrders: await db.workOrder.count(),
+    compliance: await db.complianceDoc.count(), alerts: await db.alert.count(), costs: await db.costTransaction.count(),
+  };
+  console.log("Seeded:", counts);
+}
+
+main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

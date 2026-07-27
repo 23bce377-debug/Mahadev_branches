@@ -1,0 +1,266 @@
+"use client";
+
+import { useState, useTransition, ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { X, Plus, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { saveContract, saveLog, saveInvoice, reverifyInvoice, updateInvoiceStatus, deleteLog, deleteInvoice, deleteContract } from "@/app/(app)/hire/actions";
+
+type Opt = { id: string; label: string };
+
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100";
+
+function Inp({ label, name, type = "text", defaultValue, required, step, placeholder, hint }: { label: string; name: string; type?: string; defaultValue?: string | number; required?: boolean; step?: string; placeholder?: string; hint?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-slate-600">{label}{required && <span className="text-rose-500"> *</span>}</span>
+      <input name={name} type={type} step={step} defaultValue={defaultValue} required={required} placeholder={placeholder} className={inputCls} />
+      {hint && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
+function Sel({ label, name, options, defaultValue, required, hint }: { label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; hint?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-slate-600">{label}{required && <span className="text-rose-500"> *</span>}</span>
+      <select name={name} defaultValue={defaultValue} required={required} className={inputCls}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {hint && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
+function Chk({ label, name, defaultChecked, hint }: { label: string; name: string; defaultChecked?: boolean; hint?: string }) {
+  return (
+    <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
+      <span>
+        <span className="block text-xs font-medium text-slate-700">{label}</span>
+        {hint && <span className="mt-0.5 block text-[11px] text-slate-400">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+function Modal({ open, onClose, title, subtitle, children }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 backdrop-blur-sm">
+      <div className="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl ring-1 ring-slate-200">
+        <div className="flex items-start justify-between border-b border-slate-100 p-5">
+          <div>
+            <h3 className="text-lg font-bold text-ink-900">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function SubmitBar({ pending, onCancel, label = "Save" }: { pending: boolean; onCancel: () => void; label?: string }) {
+  return (
+    <div className="mt-5 flex justify-end gap-2">
+      <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+      <button type="submit" disabled={pending} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
+        {pending && <Loader2 className="h-4 w-4 animate-spin" />}{label}
+      </button>
+    </div>
+  );
+}
+
+function Trigger({ onClick, children, tone = "brand" }: { onClick: () => void; children: ReactNode; tone?: "brand" | "ghost" }) {
+  return (
+    <button onClick={onClick} className={cn("inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold", tone === "brand" ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50")}>
+      {children}
+    </button>
+  );
+}
+
+const RATE_TYPES = [
+  { value: "PER_DAY", label: "Per day" },
+  { value: "PER_HOUR", label: "Per engine-hour" },
+  { value: "PER_KM", label: "Per km" },
+  { value: "PER_TRIP", label: "Per trip" },
+  { value: "MONTHLY", label: "Monthly lump sum" },
+];
+
+/* -------------------------------- contract -------------------------------- */
+
+export function ContractForm({ assets, contract }: {
+  assets: Opt[];
+  contract?: { id: string; assetId: string; vendor: string; contractNo: string | null; rateType: string; rate: number; overtimeRate: number; minGuarantee: number; guaranteeUnit: string | null; fuelBorneBy: string; breakdownBillable: boolean; idleBillable: boolean; startDate: Date; endDate: Date | null; status: string; notes: string | null };
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const iso = (d?: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone={contract ? "ghost" : "brand"}>
+        {!contract && <Plus className="h-4 w-4" />}{contract ? "Edit" : "Add Contract"}
+      </Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title={contract ? "Edit Hire Contract" : "New Hire Contract"} subtitle="These terms drive invoice validation — nothing is approved that the contract and the logs don't both support.">
+        <form action={(fd) => start(async () => { await saveContract(contract?.id ?? null, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Hired Asset" name="assetId" required defaultValue={contract?.assetId} options={assets.map((a) => ({ value: a.id, label: a.label }))} />
+          <Inp label="Vendor" name="vendor" required defaultValue={contract?.vendor} placeholder="Sharma Earthmovers" />
+          <Inp label="Contract No." name="contractNo" defaultValue={contract?.contractNo ?? ""} />
+          <Sel label="Rate Basis" name="rateType" required defaultValue={contract?.rateType ?? "PER_DAY"} options={RATE_TYPES} />
+          <Inp label="Rate ₹" name="rate" type="number" step="0.01" required defaultValue={contract?.rate} />
+          <Inp label="Overtime Rate ₹" name="overtimeRate" type="number" step="0.01" defaultValue={contract?.overtimeRate ?? 0} />
+          <Inp label="Minimum Guarantee" name="minGuarantee" type="number" step="0.01" defaultValue={contract?.minGuarantee ?? 0} hint="Paid regardless of work done" />
+          <Sel label="Guarantee Unit" name="guaranteeUnit" defaultValue={contract?.guaranteeUnit ?? ""} options={[{ value: "", label: "— None —" }, { value: "HOURS_PER_DAY", label: "Hours per day" }, { value: "DAYS_PER_MONTH", label: "Days per month" }]} />
+          <Sel label="Diesel Borne By" name="fuelBorneBy" required defaultValue={contract?.fuelBorneBy ?? "HIRER"} options={[{ value: "HIRER", label: "Us (the hirer)" }, { value: "VENDOR", label: "Vendor — recover from their bill" }]} hint="If vendor, diesel we issue is auto-deducted from their invoice." />
+          <Inp label="Start Date" name="startDate" type="date" required defaultValue={iso(contract?.startDate) || new Date().toISOString().slice(0, 10)} />
+          <Inp label="End Date" name="endDate" type="date" defaultValue={iso(contract?.endDate)} />
+          <Sel label="Status" name="status" defaultValue={contract?.status ?? "Active"} options={[{ value: "Active", label: "Active" }, { value: "Expired", label: "Expired" }, { value: "Terminated", label: "Terminated" }]} />
+          <Chk label="Idle time is billable" name="idleBillable" defaultChecked={contract ? contract.idleBillable : true} hint="Many hire contracts pay for availability, not utilisation." />
+          <Chk label="Breakdown time is billable" name="breakdownBillable" defaultChecked={contract?.breakdownBillable ?? false} hint="Usually off — a machine that is down shouldn't be paid for." />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Notes</span>
+            <textarea name="notes" rows={2} defaultValue={contract?.notes ?? ""} className={inputCls} />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label={contract ? "Save Contract" : "Create Contract"} /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/* ----------------------------------- log ----------------------------------- */
+
+export function LogForm({ contracts }: { contracts: Opt[] }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="ghost"><Plus className="h-4 w-4" /> Log Day</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Log a Working Day" subtitle="This is the evidence vendor invoices are checked against. Re-entering a date corrects it rather than duplicating.">
+        <form action={(fd) => start(async () => { await saveLog(fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Contract" name="contractId" required options={contracts.map((c) => ({ value: c.id, label: c.label }))} />
+          <Inp label="Date" name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+          <Sel label="Machine Present?" name="present" required options={[{ value: "true", label: "Yes — on site" }, { value: "false", label: "No — absent" }]} />
+          <Sel label="Evidence Source" name="source" required options={[{ value: "MANUAL", label: "Manual site entry" }, { value: "GPS", label: "GPS / telematics" }, { value: "OPERATOR", label: "Operator app" }]} />
+          <Inp label="Worked Hours" name="workedHours" type="number" step="0.1" defaultValue={0} />
+          <Inp label="Idle Hours" name="idleHours" type="number" step="0.1" defaultValue={0} />
+          <Inp label="Breakdown Hours" name="breakdownHours" type="number" step="0.1" defaultValue={0} hint="Excluded from billing unless the contract says otherwise." />
+          <Inp label="Kilometres" name="km" type="number" step="0.1" defaultValue={0} />
+          <Inp label="Trips" name="trips" type="number" step="1" defaultValue={0} />
+          <Inp label="Verified By" name="verifiedBy" placeholder="Site supervisor" />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Note</span>
+            <input name="note" className={inputCls} placeholder="e.g. half day — rain stoppage" />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Save Log" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/* --------------------------------- invoice --------------------------------- */
+
+export function InvoiceForm({ contracts }: { contracts: Opt[] }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const firstOfMonth = new Date(); firstOfMonth.setDate(1);
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Verify Invoice</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Record & Verify Vendor Invoice" subtitle="Enter exactly what the vendor claims. FleetView checks it against the site logs, the contract and any diesel we issued.">
+        <form action={(fd) => start(async () => { await saveInvoice(fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Contract" name="contractId" required options={contracts.map((c) => ({ value: c.id, label: c.label }))} />
+          <Inp label="Invoice No." name="invoiceNo" placeholder="SE/2026/044" />
+          <Inp label="Period Start" name="periodStart" type="date" required defaultValue={firstOfMonth.toISOString().slice(0, 10)} />
+          <Inp label="Period End" name="periodEnd" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+          <Inp label="Quantity Claimed" name="claimedQty" type="number" step="0.01" required hint="Days / hours / km / trips, per the contract's rate basis" />
+          <Inp label="Amount Claimed ₹" name="claimedAmount" type="number" step="0.01" required />
+          <Inp label="Other Deductions ₹" name="otherDeduction" type="number" step="0.01" defaultValue={0} hint="Damages, penalties, advances" />
+          <Inp label="Invoice Date" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Invoice Photo / PDF scan</span>
+            <input name="invoicePhoto" type="file" accept="image/*" className={inputCls} />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Verify Invoice" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function ReverifyButton({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  const router = useRouter();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button
+        onClick={() => start(async () => { const r = await reverifyInvoice(id); setMsg(`₹${Math.round(r.variance).toLocaleString("en-IN")} variance`); router.refresh(); })}
+        disabled={pending}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-60"
+      >
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Re-verify
+      </button>
+      {msg && <span className="text-xs text-slate-500">{msg}</span>}
+    </span>
+  );
+}
+
+export function InvoiceStatusForm({ invoice }: { invoice: { id: string; status: string; recovered: number; findings: string | null } }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Settle</button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Settle Invoice" subtitle="Record the outcome of the dispute and any amount recovered or withheld.">
+        <form action={(fd) => start(async () => { await updateInvoiceStatus(invoice.id, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Status" name="status" required defaultValue={invoice.status} options={[
+            { value: "RECEIVED", label: "Received" },
+            { value: "VERIFIED", label: "Verified — matches logs" },
+            { value: "DISPUTED", label: "Disputed with vendor" },
+            { value: "APPROVED", label: "Approved for payment" },
+            { value: "PAID", label: "Paid" },
+          ]} />
+          <Inp label="Amount Recovered / Withheld ₹" name="recovered" type="number" step="0.01" defaultValue={invoice.recovered} />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Findings / Notes</span>
+            <textarea name="findings" rows={4} defaultValue={invoice.findings ?? ""} className={inputCls} />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Save" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/* --------------------------------- deletes --------------------------------- */
+
+export function DeleteHire({ id, kind }: { id: string; kind: "log" | "invoice" | "contract" }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <button
+      onClick={() => start(async () => {
+        if (kind === "log") await deleteLog(id);
+        else if (kind === "invoice") await deleteInvoice(id);
+        else await deleteContract(id);
+        router.refresh();
+      })}
+      disabled={pending}
+      className="rounded p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+      aria-label="Delete"
+    >
+      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+    </button>
+  );
+}

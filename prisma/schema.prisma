@@ -1,0 +1,534 @@
+// FleetView ERP — data model (PostgreSQL)
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      String   // Admin, FleetManager, SiteManager, Finance, Workshop
+  password  String   // demo only (plaintext) — trial app
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  location    String
+  client      String
+  status      String   @default("Active")
+  budget      Float    @default(0)
+  spent       Float    @default(0)
+  lat         Float    @default(0)
+  lng         Float    @default(0)
+  startDate   DateTime @default(now())
+  assets      Asset[]
+  trips       Trip[]
+  fuelTxns    FuelTransaction[]
+  workOrders  WorkOrder[]
+  costs       CostTransaction[]
+  fuelTanks   FuelTank[]
+  fraudCases  FraudCase[]
+}
+
+model Asset {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  registrationNo  String?
+  name            String
+  assetClass      String   // DUMPER, EXCAVATOR, GRADER, ROLLER, CRANE, TIPPER, TRANSIT_MIXER, WATER_TANKER, TRUCK, PICKUP, BACKHOE
+  category        String   // VEHICLE | EQUIPMENT
+  ownershipType   String   // OWNED | LEASED | HIRED | CONTRACTOR
+  make            String
+  model           String
+  yearMfg         Int
+  primaryMeter    String   // ODOMETER | SMU
+  meterValue      Float    @default(0)
+  fuelCapacity    Float    @default(0)
+  status          String   @default("Active") // Active, Idle, Under-Maintenance, In-Transit, Breakdown, Off-hired
+  healthScore     Int      @default(90)
+  utilization     Int      @default(0)
+  lat             Float    @default(0)
+  lng             Float    @default(0)
+  speed           Float    @default(0)
+  lastSeen        DateTime @default(now())
+  acquisitionCost Float    @default(0)
+  serviceDueDate  DateTime?
+  lastServiceDate DateTime?
+  projectId       String?
+  project         Project? @relation(fields: [projectId], references: [id])
+  driverId        String?
+  driver          Driver?  @relation(fields: [driverId], references: [id])
+  trips           Trip[]
+  fuelTxns        FuelTransaction[]
+  workOrders      WorkOrder[]
+  compliance      ComplianceDoc[]
+  alerts          Alert[]
+  costs           CostTransaction[]
+  hireContracts   HireContract[]
+  fraudCases      FraudCase[]
+  createdAt       DateTime @default(now())
+}
+
+model Driver {
+  id               String   @id @default(cuid())
+  empCode          String   @unique
+  name             String
+  phone            String
+  type             String   // DRIVER | OPERATOR
+  licenseNo        String
+  licenseExpiry    DateTime
+  certifications   String   @default("")
+  safetyScore      Int      @default(80)
+  performanceScore Int      @default(80)
+  status           String   @default("Active")
+  attendance       Int      @default(95) // % this month
+  assets           Asset[]
+  trips            Trip[]
+  alerts           Alert[]
+  fraudCases       FraudCase[]
+}
+
+model Trip {
+  id           String   @id @default(cuid())
+  assetId      String
+  asset        Asset    @relation(fields: [assetId], references: [id])
+  driverId     String?
+  driver       Driver?  @relation(fields: [driverId], references: [id])
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  startTime    DateTime
+  endTime      DateTime?
+  distanceKm   Float    @default(0)
+  engineHours  Float    @default(0)
+  idleHours    Float    @default(0)
+  tonnage      Float    @default(0)
+  gpsVerified  Boolean  @default(true)
+  status       String   @default("Completed")
+}
+
+model FuelTank {
+  id           String   @id @default(cuid())
+  name         String
+  location     String
+  capacity     Float
+  currentLevel Float
+  // ---- M5 ----
+  code         String?  @unique
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  openingLevel Float    @default(0)
+  minLevel     Float    @default(0) // reorder threshold
+  status       String   @default("Active") // Active | Inactive
+  receipts     FuelReceipt[]
+  dips         TankDip[]
+  issues       FuelTransaction[]
+  recons       FuelReconciliation[]
+  createdAt    DateTime @default(now())
+}
+
+/// Bulk diesel delivered into a site tank (the "source" end of the closed loop).
+model FuelReceipt {
+  id           String   @id @default(cuid())
+  tankId       String
+  tank         FuelTank @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  supplier     String
+  invoiceNo    String?
+  qtyInvoiced  Float    // litres on the supplier invoice
+  qtyReceived  Float    // litres actually dipped/metered into the tank
+  rate         Float    @default(0)
+  amount       Float    @default(0)
+  // corroborating evidence — short delivery is a classic leakage point
+  flowMeterStart Float  @default(0)
+  flowMeterEnd   Float  @default(0)
+  weighbridgeNet Float  @default(0) // kg, if the tanker was weighed
+  tankerNo     String?
+  invoicePhoto String?
+  receivedBy   String?
+  shortfall    Float    @default(0) // qtyInvoiced - qtyReceived, computed on save
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([tankId, date])
+}
+
+/// Physical dipstick / level-gauge reading. The ground truth reconciliation is measured against.
+model TankDip {
+  id        String   @id @default(cuid())
+  tankId    String
+  tank      FuelTank @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  level     Float    // litres measured in tank
+  readBy    String?
+  photo     String?
+  note      String?
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([tankId, date])
+}
+
+/// Configurable expected-consumption band. Replaces hard-coded benchmarks.
+/// Either assetClass-wide or overridden for a single asset.
+model ConsumptionNorm {
+  id         String  @id @default(cuid())
+  assetClass String?
+  assetId    String? @unique
+  unit       String  // KMPL | LPH
+  normLow    Float
+  normHigh   Float
+  tolerancePct Float @default(15) // variance beyond this raises an anomaly
+  updatedAt  DateTime @updatedAt
+
+  @@unique([assetClass, unit])
+}
+
+/// A closed reconciliation period for one tank:
+/// openingDip + receipts - issues = expectedClosing, compared against actual closing dip.
+model FuelReconciliation {
+  id              String   @id @default(cuid())
+  tankId          String
+  tank            FuelTank @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  periodStart     DateTime
+  periodEnd       DateTime
+  openingDip      Float
+  receiptsL       Float
+  issuesL         Float
+  expectedClosing Float
+  actualClosing   Float
+  varianceL       Float    // actual - expected (negative = missing fuel)
+  variancePct     Float
+  status          String   @default("OPEN") // OPEN | EXPLAINED | ESCALATED | CLOSED
+  notes           String?
+  closedBy        String?
+  createdAt       DateTime @default(now())
+
+  @@index([tankId, periodEnd])
+}
+
+/* ======================= M6 — Loss Prevention & Fraud Controls ======================= */
+
+/// The control-rule library. Rules are data, not code, so the client can tune
+/// thresholds per site without a redeploy.
+model ControlRule {
+  id          String   @id @default(cuid())
+  code        String   @unique // FUEL_TANK_GAP, HIRE_OVERBILL, METER_ROLLBACK, ...
+  name        String
+  domain      String   // FUEL | HIRE | MAINTENANCE | METER | COMPLIANCE | TRIP
+  description String
+  severity    String   @default("MEDIUM") // HIGH | MEDIUM | LOW
+  /// Numeric trigger point; meaning depends on the rule (litres, ₹, %, days).
+  threshold   Float    @default(0)
+  thresholdUnit String?
+  enabled     Boolean  @default(true)
+  /// When true, a matching signal opens a case automatically instead of only alerting.
+  autoCase    Boolean  @default(true)
+  hits        Int      @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
+/// A cross-domain loss-prevention case: the investigation unit that turns a
+/// detected signal into a tracked recovery.
+model FraudCase {
+  id           String   @id @default(cuid())
+  caseNo       String   @unique
+  title        String
+  domain       String   // FUEL | HIRE | MAINTENANCE | METER | COMPLIANCE | TRIP
+  ruleCode     String?
+  severity     String   @default("MEDIUM")
+  score        Int      @default(0)
+  status       String   @default("OPEN") // OPEN | INVESTIGATING | PENDING_APPROVAL | RECOVERED | WRITTEN_OFF | FALSE_POSITIVE | CLOSED
+  amountAtRisk Float    @default(0)
+  amountRecovered Float @default(0)
+  /// Who or what the case is against — used to build repeat-offender profiles.
+  assetId      String?
+  asset        Asset?   @relation(fields: [assetId], references: [id])
+  driverId     String?
+  driver       Driver?  @relation(fields: [driverId], references: [id])
+  vendor       String?
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  summary      String?
+  rootCause    String?
+  disposition  String?
+  assignedTo   String?
+  openedBy     String?
+  openedAt     DateTime @default(now())
+  dueDate      DateTime?
+  closedAt     DateTime?
+  /// Stable key of the originating signal, so re-scanning updates rather than duplicates.
+  signalKey    String?  @unique
+  evidence     CaseEvidence[]
+  actions      CaseAction[]
+  recoveries   CaseRecovery[]
+
+  @@index([status, severity])
+  @@index([domain, openedAt])
+}
+
+/// Evidence bundle attached to a case — the pack you hand to the person deciding.
+model CaseEvidence {
+  id       String    @id @default(cuid())
+  caseId   String
+  case     FraudCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  kind     String    // FUEL_ANOMALY | HIRE_INVOICE | FUEL_TXN | WORK_ORDER | PHOTO | NOTE | RECON
+  refId    String?
+  label    String
+  detail   String?
+  url      String?
+  addedBy  String?
+  addedAt  DateTime  @default(now())
+
+  @@index([caseId])
+}
+
+/// Immutable-ish timeline of what was done on a case. The audit trail.
+model CaseAction {
+  id      String    @id @default(cuid())
+  caseId  String
+  case    FraudCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  action  String    // OPENED | ASSIGNED | STATUS_CHANGE | NOTE | EVIDENCE_ADDED | RECOVERY | CLOSED
+  note    String?
+  by      String?
+  at      DateTime  @default(now())
+
+  @@index([caseId, at])
+}
+
+/// Money actually clawed back. Kept separate from the case so partial recoveries
+/// from different channels each keep their own reference.
+model CaseRecovery {
+  id        String    @id @default(cuid())
+  caseId    String
+  case      FraudCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  amount    Float
+  method    String    // SALARY_DEDUCTION | VENDOR_DEBIT_NOTE | CASH | INSURANCE | WRITE_OFF
+  reference String?
+  note      String?
+  by        String?
+  date      DateTime  @default(now())
+
+  @@index([caseId])
+}
+
+/* ============================ M8 — Hire / Rental Billing ============================ */
+
+/// Terms a hired or contractor asset is engaged on. Drives invoice validation:
+/// nothing gets approved that the contract and the logs don't both support.
+model HireContract {
+  id            String   @id @default(cuid())
+  assetId       String
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  vendor        String
+  contractNo    String?
+  rateType      String   // PER_DAY | PER_HOUR | PER_KM | PER_TRIP | MONTHLY
+  rate          Float
+  overtimeRate  Float    @default(0)
+  /// Minimum the vendor is paid regardless of work done (e.g. 8 hrs/day, 26 days/month).
+  minGuarantee  Float    @default(0)
+  guaranteeUnit String?  // HOURS_PER_DAY | DAYS_PER_MONTH
+  /// Who pays for diesel. When VENDOR, any fuel we issue is recovered from their bill.
+  fuelBorneBy   String   @default("HIRER") // HIRER | VENDOR
+  /// Days the machine was down are typically not billable — this makes that explicit.
+  breakdownBillable Boolean @default(false)
+  idleBillable      Boolean @default(true)
+  startDate     DateTime @default(now())
+  endDate       DateTime?
+  status        String   @default("Active") // Active | Expired | Terminated
+  notes         String?
+  logs          HireLog[]
+  invoices      HireInvoice[]
+  createdAt     DateTime @default(now())
+
+  @@index([assetId, status])
+}
+
+/// One day of actual work for a hired asset — the evidence an invoice is checked against.
+model HireLog {
+  id          String   @id @default(cuid())
+  contractId  String
+  contract    HireContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  date        DateTime
+  present     Boolean  @default(true)
+  workedHours Float    @default(0)
+  idleHours   Float    @default(0)
+  breakdownHours Float @default(0)
+  km          Float    @default(0)
+  trips       Int      @default(0)
+  /// GPS = derived from telematics, MANUAL = site entry, OPERATOR = from the driver app.
+  source      String   @default("MANUAL")
+  verifiedBy  String?
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@unique([contractId, date])
+  @@index([contractId, date])
+}
+
+/// A vendor bill, with the system's independent verification alongside the claim.
+model HireInvoice {
+  id           String   @id @default(cuid())
+  contractId   String
+  contract     HireContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  invoiceNo    String?
+  periodStart  DateTime
+  periodEnd    DateTime
+  // ---- what the vendor claims ----
+  claimedQty   Float    @default(0) // days / hours / km / trips per the contract's rateType
+  claimedAmount Float   @default(0)
+  // ---- what our logs support ----
+  verifiedQty  Float    @default(0)
+  verifiedAmount Float  @default(0)
+  fuelDeduction  Float  @default(0) // diesel we issued that the vendor should bear
+  otherDeduction Float  @default(0)
+  payableAmount  Float  @default(0)
+  varianceAmount Float  @default(0) // claimed - payable (positive = overbilled)
+  findings     String?  // newline-separated
+  status       String   @default("RECEIVED") // RECEIVED | VERIFIED | DISPUTED | APPROVED | PAID
+  disputedAmount Float  @default(0)
+  recovered    Float    @default(0)
+  invoicePhoto String?
+  verifiedBy   String?
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([contractId, periodEnd])
+  @@index([status])
+}
+
+/// Unified fuel anomaly queue. Feeds M6 Loss Prevention.
+model FuelAnomaly {
+  id         String   @id @default(cuid())
+  source     String   // ISSUE | RECEIPT | TANK_RECON | ASSET_EFFICIENCY
+  refId      String?  // id of the originating record
+  assetId    String?
+  tankId     String?
+  severity   String   @default("MEDIUM") // HIGH | MEDIUM | LOW
+  score      Int      @default(0)        // 0-100 risk score
+  litres     Float    @default(0)
+  valueAtRisk Float   @default(0)
+  reasons    String   // newline-separated
+  status     String   @default("OPEN")  // OPEN | INVESTIGATING | RECOVERED | FALSE_POSITIVE | CLOSED
+  assignedTo String?
+  resolution String?
+  recovered  Float    @default(0)
+  detectedAt DateTime @default(now())
+  resolvedAt DateTime?
+
+  @@unique([source, refId])
+  @@index([status, severity])
+}
+
+model FuelTransaction {
+  id           String   @id @default(cuid())
+  type         String   // ISSUE | RECEIPT
+  assetId      String?
+  asset        Asset?   @relation(fields: [assetId], references: [id])
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  quantity     Float
+  rate         Float    @default(92)
+  amount       Float    @default(0)
+  meterValue   Float    @default(0)
+  sensorRise   Float    @default(0)
+  variancePct  Float    @default(0)
+  anomaly      Boolean  @default(false)
+  geofenceOk   Boolean  @default(true)
+  odometerPhoto String?
+  pumpPhoto     String?
+  lat          Float?
+  lng          Float?
+  date         DateTime @default(now())
+  // ---- M5 ----
+  tankId       String?   // set when diesel came from a site tank rather than a retail pump
+  tank         FuelTank? @relation(fields: [tankId], references: [id])
+  source       String    @default("RETAIL") // SITE_TANK | RETAIL | BOWSER | CARD
+  issuedBy     String?
+  approvedBy   String?
+  shift        String?   // DAY | NIGHT
+  expectedL    Float     @default(0) // norm-based expectation for this segment
+  expectedVarPct Float   @default(0) // (actual - expected) / expected * 100
+
+  @@index([assetId, date])
+  @@index([tankId, date])
+}
+
+model WorkOrder {
+  id           String   @id @default(cuid())
+  woNo         String   @unique
+  assetId      String
+  asset        Asset    @relation(fields: [assetId], references: [id])
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  type         String   // PM | BREAKDOWN | REPAIR
+  priority     String   // Low, Medium, High, Critical
+  status       String   // Open, In-Progress, Completed, Closed
+  description  String
+  laborCost    Float    @default(0)
+  partsCost    Float    @default(0)
+  totalCost    Float    @default(0)
+  downtimeHrs  Float    @default(0)
+  warranty     Boolean  @default(false)
+  partPhotos   String?  // JSON array of repaired-part photo URLs
+  reportedAt   DateTime @default(now())
+  completedAt  DateTime?
+}
+
+model ComplianceDoc {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id])
+  docType     String   // RC, Insurance, Fitness, Permit, PUC, RoadTax
+  number      String
+  issueDate   DateTime
+  expiryDate  DateTime
+  status      String   @default("Valid") // Valid, Expiring, Expired
+}
+
+model Alert {
+  id          String   @id @default(cuid())
+  category    String   // Fuel, Maintenance, Compliance, Geofence, Driver, Idle
+  severity    String   // Info, Warning, Critical
+  title       String
+  message     String
+  assetId     String?
+  asset       Asset?   @relation(fields: [assetId], references: [id])
+  driverId    String?
+  driver      Driver?  @relation(fields: [driverId], references: [id])
+  status      String   @default("Open") // Open, Acknowledged, Resolved
+  createdAt   DateTime @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userId    String?
+  createdAt DateTime @default(now())
+}
+
+model CostTransaction {
+  id         String   @id @default(cuid())
+  assetId    String?
+  asset      Asset?   @relation(fields: [assetId], references: [id])
+  projectId  String?
+  project    Project? @relation(fields: [projectId], references: [id])
+  costHead   String   // FUEL, MAINTENANCE, TYRE, OPERATOR, INSURANCE, DEPRECIATION, EMI, TOLL, HIRE
+  amount     Float
+  period     String   // YYYY-MM
+  date       DateTime @default(now())
+}

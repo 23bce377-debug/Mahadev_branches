@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.env*.local
+
+# database backups (client data — keep out of git)
+/backups
+
+# stale SQLite db from the pre-Postgres trial (app now uses Neon/Postgres)
+prisma/*.db

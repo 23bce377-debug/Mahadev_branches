@@ -1,0 +1,153 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import {
+  LayoutDashboard,
+  Truck,
+  MapPin,
+  Fuel,
+  Wrench,
+  Users,
+  ShieldCheck,
+  Bell,
+  Wallet,
+  FolderKanban,
+  BarChart3,
+  Boxes,
+  UserCog,
+  BellRing,
+  Smile,
+  Droplets,
+  Scale,
+  ShieldAlert,
+  Handshake,
+  FileCheck2,
+  Radar,
+} from "lucide-react";
+import { useState } from "react";
+
+const NAV = [
+  {
+    group: "Overview",
+    items: [
+      { href: "/simple", label: "Owner View (Simple)", icon: Smile },
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    ],
+  },
+  {
+    group: "Fleet",
+    items: [
+      { href: "/fleet", label: "Assets & Equipment", icon: Truck },
+      { href: "/tracking", label: "Live Tracking", icon: MapPin },
+      { href: "/projects", label: "Projects", icon: FolderKanban },
+    ],
+  },
+  {
+    group: "Operations",
+    items: [
+      { href: "/fuel", label: "Fuel Management", icon: Fuel },
+      { href: "/fuel/tanks", label: "Site Diesel Tanks", icon: Droplets },
+      { href: "/fuel/reconciliation", label: "Fuel Reconciliation", icon: Scale },
+      { href: "/fuel/anomalies", label: "Fuel Anomalies", icon: ShieldAlert },
+      { href: "/hire", label: "Hire & Contractors", icon: Handshake },
+      { href: "/hire/invoices", label: "Invoice Verification", icon: FileCheck2 },
+      { href: "/maintenance", label: "Maintenance", icon: Wrench },
+      { href: "/drivers", label: "Drivers & Operators", icon: Users },
+      { href: "/compliance", label: "Compliance", icon: ShieldCheck },
+      { href: "/notifications", label: "Service Reminders", icon: BellRing },
+    ],
+  },
+  {
+    group: "Insight",
+    items: [
+      { href: "/costs", label: "Cost & Profitability", icon: Wallet },
+      { href: "/reports", label: "Reports & KPIs", icon: BarChart3 },
+      { href: "/loss-prevention", label: "Loss Prevention", icon: Radar },
+      { href: "/alerts", label: "Alerts & Fraud", icon: Bell },
+    ],
+  },
+  {
+    group: "Admin",
+    items: [{ href: "/users", label: "Users & Access", icon: UserCog }],
+  },
+];
+
+export function Sidebar({ alertCount }: { alertCount: number }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(!open)}
+        className="fixed left-4 top-3.5 z-50 rounded-lg bg-ink-900 p-2 text-white shadow-lg lg:hidden"
+        aria-label="Menu"
+      >
+        <Boxes className="h-5 w-5" />
+      </button>
+      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-ink-900 text-slate-300 transition-transform lg:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="flex items-center gap-2.5 px-5 py-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white shadow-lg shadow-brand-500/30">
+            <Truck className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold leading-tight text-white">FleetView</p>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Mahadev Constructions</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+          {NAV.map((sec) => (
+            <div key={sec.group}>
+              <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                {sec.group}
+              </p>
+              <div className="space-y-0.5">
+                {sec.items.map((item) => {
+                  const active = pathname === item.href;
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-brand-500 text-white shadow-lg shadow-brand-500/20"
+                          : "text-slate-400 hover:bg-white/5 hover:text-white"
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1">{item.label}</span>
+                      {item.href === "/alerts" && alertCount > 0 && (
+                        <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {alertCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/5 p-4">
+          <div className="rounded-xl bg-gradient-to-br from-brand-500/20 to-transparent p-3 ring-1 ring-white/5">
+            <p className="text-xs font-semibold text-white">Trial Environment</p>
+            <p className="mt-0.5 text-[11px] text-slate-400">Demo data · {new Date().getFullYear()} · v1.0</p>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}

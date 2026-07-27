@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FleetView ERP — Trial Build
 
-## Getting Started
+A working **Vehicle & Fleet Management ERP** for road-construction & infrastructure, built for
+**Mahadev Constructions**. Self-contained: full front end + back end + database with realistic
+demo data. Hand it to a client and it runs anywhere — no cloud account or external DB needed.
 
-First, run the development server:
+## Tech stack
+- **Next.js 16** (App Router, Turbopack) + **React 19** + **TypeScript**
+- **Tailwind CSS v4** + custom design system + **Recharts** + **lucide-react** icons
+- **Prisma 6 ORM** + **SQLite** (file-based DB — zero setup)
+- Cookie session auth (demo) + role-based users
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd fleetview-erp
+npm install          # install dependencies
+npm run setup        # generate Prisma client, create DB, seed demo data
+npm run dev          # start at http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> `npm run setup` is only needed once (or to reset demo data). It runs
+> `prisma generate && prisma db push && node prisma/seed.mjs`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For a production-style run: `npm run build && npm start`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Demo logins
 
-## Learn More
+| Role | Email | Password |
+|------|-------|----------|
+| Administrator | `admin@mahadev.com` | `admin123` |
+| Fleet Manager | `fleet@mahadev.com` | `fleet123` |
+| Finance | `finance@mahadev.com` | `finance123` |
+| Site Manager | `site@mahadev.com` | `site123` |
 
-To learn more about Next.js, take a look at the following resources:
+## What's included (modules)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Module | Route | Highlights |
+|--------|-------|-----------|
+| **Executive Dashboard** | `/` | KPI cards, monthly cost chart, fleet status donut, fuel trend, alerts, attention list |
+| **Assets & Equipment** | `/fleet` | Filterable/searchable register (class, status, ownership) + **Asset 360** detail (`/fleet/[id]`) |
+| **Live Tracking** | `/tracking` | Interactive GPS map with status filters, live markers, asset side-list |
+| **Projects** | `/projects` | Project cards with budget utilization & deployed assets |
+| **Fuel Management** | `/fuel` | Issue/receipt KPIs, site-tank levels, **fuel-theft anomaly table** (issued vs sensor rise) |
+| **Maintenance** | `/maintenance` | Work orders, breakdowns, MTTR, downtime, warranty, WO table |
+| **Drivers & Operators** | `/drivers` | Safety/performance scores, leaderboard, license-expiry tracking |
+| **Compliance** | `/compliance` | RC/Insurance/Fitness/Permit/PUC tracking + expiry watchlist |
+| **Cost & Profitability** | `/costs` | Cost-by-head trends, distribution, most-expensive-asset TCO ranking |
+| **Reports & KPIs** | `/reports` | Live KPI catalog vs targets + report library |
+| **Alerts & Fraud** | `/alerts` | Multi-category alerts with **working acknowledge / resolve** actions |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## REST API (sample backend endpoints)
+- `GET /api/stats` — fleet summary JSON (assets, fuel loss, alerts, cost)
+- `GET /api/assets?class=EXCAVATOR&status=Active` — filtered asset list
+- `GET /api/auth/logout` — clears session
 
-## Deploy on Vercel
+(All API routes require an authenticated session cookie.)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Demo data (seeded)
+~47 assets across 11 classes (owned/leased/hired/contractor), 5 NHAI/metro projects, 30
+drivers/operators, 14 days of trips, 30 days of fuel transactions (with injected theft anomalies),
+45 work orders, 236 compliance docs, 43 alerts, and 6 months of cost data across 9 cost heads.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes for the trial
+- This is a **demo/trial**: auth passwords are plaintext in the seed and the DB is SQLite. For
+  production, swap to Postgres (change the Prisma datasource), hash passwords, and add the
+  hardening described in the companion design dossier (`../fleet-erp-design/`).
+- To reset all demo data: `npm run seed`.
+
+## Companion design dossier
+The full enterprise product spec (12 modules, ERD, architecture, AI roadmap, fraud controls,
+delivery plan) lives in `../fleet-erp-design/`.
