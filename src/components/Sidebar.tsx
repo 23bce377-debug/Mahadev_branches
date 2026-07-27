@@ -25,6 +25,8 @@ import {
   Handshake,
   FileCheck2,
   Radar,
+  CalendarClock,
+  CircleDot,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -55,6 +57,8 @@ const NAV = [
       { href: "/hire", label: "Hire & Contractors", icon: Handshake },
       { href: "/hire/invoices", label: "Invoice Verification", icon: FileCheck2 },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },
+      { href: "/maintenance/schedules", label: "Preventive Service", icon: CalendarClock },
+      { href: "/tyres", label: "Tyres & Components", icon: CircleDot },
       { href: "/drivers", label: "Drivers & Operators", icon: Users },
       { href: "/compliance", label: "Compliance", icon: ShieldCheck },
       { href: "/notifications", label: "Service Reminders", icon: BellRing },

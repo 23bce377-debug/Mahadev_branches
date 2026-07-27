@@ -78,6 +78,9 @@ model Asset {
   hireContracts   HireContract[]
   fraudCases      FraudCase[]
   production      ProductionLog[]
+  pmSchedules     MaintenanceSchedule[]
+  tyres           Tyre[]
+  components      MajorComponent[]
   // ---- M7 depreciation ----
   depMethod       String   @default("SLM") // SLM | WDV
   usefulLifeYears Int      @default(8)
@@ -220,6 +223,134 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ==================== M14 — Preventive & Breakdown Maintenance ==================== */
+
+/// A recurring service task. Due-ness is driven by whichever interval trips first —
+/// kilometres, engine-hours or calendar days — because a machine that sits idle
+/// still ages, and one that runs hard ages faster than the calendar suggests.
+model MaintenanceSchedule {
+  id             String   @id @default(cuid())
+  assetId        String?
+  asset          Asset?   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  /// When assetId is null this is a class-wide template applying to every machine of the class.
+  assetClass     String?
+  taskName       String
+  taskCode       String?
+  intervalKm     Float    @default(0)
+  intervalHours  Float    @default(0)
+  intervalDays   Int      @default(0)
+  lastDoneMeter  Float    @default(0)
+  lastDoneDate   DateTime?
+  estimatedCost  Float    @default(0)
+  estimatedHours Float    @default(0)
+  active         Boolean  @default(true)
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  @@index([assetId, active])
+}
+
+/// Labour and parts lines on a work order — what the totals are actually made of.
+model WorkOrderLine {
+  id          String    @id @default(cuid())
+  workOrderId String
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  kind        String    // LABOUR | PART | OUTSIDE
+  description String
+  partNo      String?
+  qty         Float     @default(1)
+  rate        Float     @default(0)
+  amount      Float     @default(0)
+  vendor      String?
+
+  @@index([workOrderId])
+}
+
+/// Job-card checklist. A closed work order with unticked safety items is a
+/// question worth asking before the machine goes back to work.
+model JobCardItem {
+  id          String    @id @default(cuid())
+  workOrderId String
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  task        String
+  done        Boolean   @default(false)
+  critical    Boolean   @default(false)
+  note        String?
+  doneBy      String?
+  doneAt      DateTime?
+
+  @@index([workOrderId])
+}
+
+/* ============= M17 — Tyre & Major-Component Lifecycle ============= */
+
+/// One physical tyre, tracked by serial across every machine it is ever fitted to.
+/// Serial-level tracking is what makes a quiet swap onto another vehicle visible.
+model Tyre {
+  id            String   @id @default(cuid())
+  serialNo      String   @unique
+  make          String
+  pattern       String?
+  size          String
+  assetId       String?
+  asset         Asset?   @relation(fields: [assetId], references: [id])
+  position      String?  // FL, FR, RL1, RL2, RR1, RR2, SPARE
+  status        String   @default("IN_STOCK") // IN_STOCK | IN_USE | REMOVED | RETREADED | SCRAPPED
+  purchaseDate  DateTime?
+  cost          Float    @default(0)
+  treadNewMm    Float    @default(20)
+  currentTreadMm Float   @default(20)
+  expectedLifeKm Float   @default(60000)
+  fittedMeter   Float    @default(0)
+  totalKm       Float    @default(0) // accumulated across fitments
+  retreadCount  Int      @default(0)
+  events        TyreEvent[]
+  createdAt     DateTime @default(now())
+
+  @@index([assetId, status])
+  @@index([status])
+}
+
+model TyreEvent {
+  id         String   @id @default(cuid())
+  tyreId     String
+  tyre       Tyre     @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  kind       String   // FIT | REMOVE | ROTATE | INSPECT | RETREAD | SCRAP
+  date       DateTime @default(now())
+  assetId    String?
+  position   String?
+  meterValue Float    @default(0)
+  treadMm    Float    @default(0)
+  cost       Float    @default(0)
+  reason     String?  // WEAR | PUNCTURE | BURST | CUT | ROTATION | THEFT
+  note       String?
+  by         String?
+
+  @@index([tyreId, date])
+}
+
+/// Major components — buckets, undercarriage, engines, transmissions. Same
+/// serial-level discipline as tyres, for the same reason.
+model MajorComponent {
+  id             String   @id @default(cuid())
+  serialNo       String   @unique
+  type           String   // BUCKET | UNDERCARRIAGE | ENGINE | TRANSMISSION | BOOM | DRUM | OTHER
+  make           String?
+  assetId        String?
+  asset          Asset?   @relation(fields: [assetId], references: [id])
+  status         String   @default("IN_STOCK") // IN_STOCK | IN_USE | REMOVED | REBUILT | SCRAPPED
+  cost           Float    @default(0)
+  fittedDate     DateTime?
+  fittedMeter    Float    @default(0)
+  expectedLifeHours Float @default(8000)
+  hoursUsed      Float    @default(0)
+  rebuildCount   Int      @default(0)
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  @@index([assetId, status])
 }
 
 /* ================= M23 — Production & Productivity (construction core) ================= */
@@ -553,6 +684,15 @@ model WorkOrder {
   partPhotos   String?  // JSON array of repaired-part photo URLs
   reportedAt   DateTime @default(now())
   completedAt  DateTime?
+  // ---- M14 ----
+  scheduleId   String?  // set when this WO came from a PM schedule
+  meterAtService Float  @default(0)
+  technician   String?
+  lines        WorkOrderLine[]
+  checklist    JobCardItem[]
+
+  @@index([assetId, reportedAt])
+  @@index([status])
 }
 
 model ComplianceDoc {
