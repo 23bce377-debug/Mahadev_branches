@@ -1063,6 +1063,61 @@ model Alert {
   driver      Driver?  @relation(fields: [driverId], references: [id])
   status      String   @default("Open") // Open, Acknowledged, Resolved
   createdAt   DateTime @default(now())
+  // ---- M18 ----
+  ruleCode    String?
+  /// Stable key of the underlying condition, so a repeat sweep updates rather than duplicates.
+  dedupeKey   String?  @unique
+  dueDate     DateTime?
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  escalatedAt DateTime?
+  resolvedAt  DateTime?
+  actionUrl   String?
+
+  @@index([status, severity])
+  @@index([category, createdAt])
+}
+
+/* ==================== M18 — Alert & Notification Engine ==================== */
+
+/// Alert rules as data: which conditions raise an alert, how loud, who is chased
+/// and after how long. Stored so the client can quiet a noisy rule without a
+/// redeploy — an alert nobody can turn down is an alert everybody ignores.
+model AlertRule {
+  id             String  @id @default(cuid())
+  code           String  @unique
+  name           String
+  category       String  // Fuel, Maintenance, Compliance, Driver, Operations, Loss
+  description    String
+  severity       String  @default("Warning") // Info | Warning | Critical
+  /// Days of notice, or a threshold — meaning depends on the rule.
+  threshold      Float   @default(0)
+  thresholdUnit  String?
+  enabled        Boolean @default(true)
+  /// Comma-separated: IN_APP, PUSH, EMAIL
+  channels       String  @default("IN_APP,PUSH")
+  /// Hours an unacknowledged alert may sit before it is escalated.
+  escalateAfterHours Int @default(24)
+  escalateToRole String?
+  hits           Int     @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+/* ==================== M19 — Reporting ==================== */
+
+/// A saved report definition — what to run, for whom, how often.
+model SavedReport {
+  id          String   @id @default(cuid())
+  name        String
+  reportKey   String   // which built-in report
+  filters     String?  // JSON
+  schedule    String   @default("MANUAL") // MANUAL | DAILY | WEEKLY | MONTHLY
+  recipients  String?  // comma-separated emails
+  lastRunAt   DateTime?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@index([schedule])
 }
 
 model Setting {
