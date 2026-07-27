@@ -51,6 +51,7 @@ const NAV = [
       { href: "/fuel/tanks", label: "Site Diesel Tanks", icon: Droplets },
       { href: "/fuel/reconciliation", label: "Fuel Reconciliation", icon: Scale },
       { href: "/fuel/anomalies", label: "Fuel Anomalies", icon: ShieldAlert },
+      { href: "/production", label: "Production & Output", icon: Boxes },
       { href: "/hire", label: "Hire & Contractors", icon: Handshake },
       { href: "/hire/invoices", label: "Invoice Verification", icon: FileCheck2 },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },
@@ -62,7 +63,7 @@ const NAV = [
   {
     group: "Insight",
     items: [
-      { href: "/costs", label: "Cost & Profitability", icon: Wallet },
+      { href: "/costs", label: "Cost, TCO & Profit", icon: Wallet },
       { href: "/reports", label: "Reports & KPIs", icon: BarChart3 },
       { href: "/loss-prevention", label: "Loss Prevention", icon: Radar },
       { href: "/alerts", label: "Alerts & Fraud", icon: Bell },

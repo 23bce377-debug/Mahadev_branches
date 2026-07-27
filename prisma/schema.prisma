@@ -37,6 +37,8 @@ model Project {
   costs       CostTransaction[]
   fuelTanks   FuelTank[]
   fraudCases  FraudCase[]
+  production  ProductionLog[]
+  revenues    ProjectRevenue[]
 }
 
 model Asset {
@@ -75,6 +77,12 @@ model Asset {
   costs           CostTransaction[]
   hireContracts   HireContract[]
   fraudCases      FraudCase[]
+  production      ProductionLog[]
+  // ---- M7 depreciation ----
+  depMethod       String   @default("SLM") // SLM | WDV
+  usefulLifeYears Int      @default(8)
+  salvageValue    Float    @default(0)
+  inServiceDate   DateTime?
   createdAt       DateTime @default(now())
 }
 
@@ -95,6 +103,7 @@ model Driver {
   trips            Trip[]
   alerts           Alert[]
   fraudCases       FraudCase[]
+  production       ProductionLog[]
 }
 
 model Trip {
@@ -211,6 +220,71 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ================= M23 — Production & Productivity (construction core) ================= */
+
+/// One shift of actual output for one machine. Trips suit tippers; excavators and
+/// crushers are measured in m3/BCM or cycles, so all units live side by side and
+/// each asset class is read through the unit that makes sense for it.
+model ProductionLog {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  driverId    String?
+  driver      Driver?  @relation(fields: [driverId], references: [id])
+  date        DateTime
+  shift       String   @default("DAY") // DAY | NIGHT
+  material    String?  // Earth, GSB, WMM, Aggregate, Sand, Bitumen, Debris
+  trips       Int      @default(0)
+  tonnage     Float    @default(0)
+  volumeM3    Float    @default(0) // m3 / BCM moved
+  cycles      Int      @default(0) // bucket or drum cycles
+  workedHours Float    @default(0)
+  idleHours   Float    @default(0)
+  distanceKm  Float    @default(0)
+  leadKm      Float    @default(0) // one-way haul distance, drives trips/day expectation
+  source      String   @default("MANUAL") // MANUAL | GPS | OPERATOR | WEIGHBRIDGE
+  verifiedBy  String?
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@unique([assetId, date, shift])
+  @@index([projectId, date])
+  @@index([assetId, date])
+}
+
+/// Expected output band per asset class, so under-performance is measurable
+/// rather than a matter of opinion. Editable by the client.
+model ProductionNorm {
+  id         String   @id @default(cuid())
+  assetClass String
+  unit       String   // TONNES_PER_DAY | M3_PER_HOUR | TRIPS_PER_DAY | CYCLES_PER_HOUR
+  targetLow  Float
+  targetHigh Float
+  updatedAt  DateTime @updatedAt
+
+  @@unique([assetClass, unit])
+}
+
+/* ==================== M7 — Cost, TCO & Profitability (extensions) ==================== */
+
+/// Money coming in on a project, so profitability is revenue minus true cost
+/// rather than cost alone.
+model ProjectRevenue {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  description String
+  amount      Float
+  period      String   // YYYY-MM
+  billType    String   @default("RA_BILL") // RA_BILL | ADVANCE | RETENTION_RELEASE | OTHER
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, period])
 }
 
 /* ======================= M6 — Loss Prevention & Fraud Controls ======================= */
