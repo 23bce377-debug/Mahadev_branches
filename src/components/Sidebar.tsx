@@ -33,6 +33,7 @@ import {
   ScrollText,
   Database,
   UserCheck,
+  Navigation,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -51,6 +52,7 @@ const NAV = [
       { href: "/master/assets", label: "Asset Master Data", icon: Database },
       { href: "/tracking", label: "Live Tracking", icon: MapPin },
       { href: "/projects", label: "Projects", icon: FolderKanban },
+      { href: "/operations", label: "Sites & Operations", icon: Navigation },
     ],
   },
   {

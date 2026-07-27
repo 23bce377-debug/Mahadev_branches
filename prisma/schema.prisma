@@ -46,6 +46,10 @@ model Project {
   revenues    ProjectRevenue[]
   weighTickets WeighbridgeTicket[]
   attendance  Attendance[]
+  sites       Site[]
+  equipPlans  EquipmentPlan[]
+  allocations Allocation[]
+  mobIn       MobilizationOrder[] @relation("MobToProject")
 }
 
 model Asset {
@@ -92,6 +96,8 @@ model Asset {
   weighTickets    WeighbridgeTicket[]
   meterReadings   MeterReading[]
   lifecycle       AssetLifecycleEvent[]
+  allocations     Allocation[]
+  mobilizations   MobilizationOrder[]
   // ---- M1 master data ----
   /// Second meter. `meterValue` remains the primary; machines with both carry
   /// odometer in one and engine-hours in the other.
@@ -254,6 +260,99 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ============ M4 — Project & Site Master ============ */
+
+/// A physical location inside a project — quarry, camp, batching plant, a stretch
+/// of chainage. The geofence radius is what makes "was the machine actually
+/// there?" answerable rather than a matter of trust.
+model Site {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code      String
+  name      String
+  type      String   @default("WORK_FRONT") // QUARRY | CAMP | PLANT | STORE | WORK_FRONT | WEIGHBRIDGE
+  lat       Float    @default(0)
+  lng       Float    @default(0)
+  radiusM   Float    @default(500) // geofence radius in metres
+  address   String?
+  active    Boolean  @default(true)
+  allocations Allocation[]
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, code])
+  @@index([projectId, active])
+}
+
+/// What the project *said* it needed, so plan can be compared with what is
+/// actually standing on site. Over-allocation is cost; under-allocation is delay.
+model EquipmentPlan {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assetClass   String
+  plannedCount Int      @default(1)
+  fromDate     DateTime
+  toDate       DateTime?
+  budgetPerDay Float    @default(0)
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@unique([projectId, assetClass])
+  @@index([projectId])
+}
+
+/* ============ M11 — Fleet Operations ============ */
+
+/// A machine committed to a project for a period. Overlapping allocations of the
+/// same asset are a real finding: two projects cannot both be billed for it.
+model Allocation {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  siteId      String?
+  site        Site?    @relation(fields: [siteId], references: [id])
+  fromDate    DateTime
+  toDate      DateTime?
+  status      String   @default("PLANNED") // PLANNED | ACTIVE | RELEASED | CANCELLED
+  purpose     String?
+  ratePerDay  Float    @default(0)
+  allocatedBy String?
+  releasedOn  DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([assetId, fromDate])
+  @@index([projectId, status])
+}
+
+/// Moving a machine between sites. Low-bed transport is expensive and slow, so
+/// the days a machine spends in transit are days nobody is producing with it.
+model MobilizationOrder {
+  id            String   @id @default(cuid())
+  assetId       String
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  fromProjectId String?
+  toProjectId   String?
+  toProject     Project? @relation("MobToProject", fields: [toProjectId], references: [id])
+  requestedDate DateTime @default(now())
+  dispatchDate  DateTime?
+  arrivalDate   DateTime?
+  transportMode String   @default("SELF_DRIVE") // SELF_DRIVE | LOW_BED | TRAILER | CRANE
+  transporter   String?
+  distanceKm    Float    @default(0)
+  cost          Float    @default(0)
+  status        String   @default("REQUESTED") // REQUESTED | APPROVED | IN_TRANSIT | ARRIVED | CANCELLED
+  requestedBy   String?
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  @@index([assetId, requestedDate])
+  @@index([status])
 }
 
 /* ==================== M1 — Asset Master ==================== */
