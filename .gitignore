@@ -47,5 +47,6 @@ next-env.d.ts
 # stale SQLite db from the pre-Postgres trial (app now uses Neon/Postgres)
 prisma/*.db
 
-# rotated production credentials — never commit
+# issued credentials — never commit, hand these over directly
 CREDENTIALS.local.json
+DRIVER-CREDENTIALS.local.json
