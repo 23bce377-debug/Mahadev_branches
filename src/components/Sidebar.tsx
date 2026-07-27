@@ -31,6 +31,8 @@ import {
   FileWarning,
   KeyRound,
   ScrollText,
+  Database,
+  UserCheck,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -46,6 +48,7 @@ const NAV = [
     group: "Fleet",
     items: [
       { href: "/fleet", label: "Assets & Equipment", icon: Truck },
+      { href: "/master/assets", label: "Asset Master Data", icon: Database },
       { href: "/tracking", label: "Live Tracking", icon: MapPin },
       { href: "/projects", label: "Projects", icon: FolderKanban },
     ],
@@ -66,6 +69,7 @@ const NAV = [
       { href: "/tyres", label: "Tyres & Components", icon: CircleDot },
       { href: "/drivers", label: "Drivers & Operators", icon: Users },
       { href: "/drivers/safety", label: "Safety & Competency", icon: IdCard },
+      { href: "/master/people", label: "Personnel Master", icon: UserCheck },
       { href: "/compliance", label: "Compliance", icon: ShieldCheck },
       { href: "/compliance/audit", label: "Compliance Audit", icon: FileWarning },
       { href: "/notifications", label: "Service Reminders", icon: BellRing },

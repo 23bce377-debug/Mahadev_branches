@@ -45,6 +45,7 @@ model Project {
   production  ProductionLog[]
   revenues    ProjectRevenue[]
   weighTickets WeighbridgeTicket[]
+  attendance  Attendance[]
 }
 
 model Asset {
@@ -89,6 +90,17 @@ model Asset {
   components      MajorComponent[]
   violations      Violation[]
   weighTickets    WeighbridgeTicket[]
+  meterReadings   MeterReading[]
+  lifecycle       AssetLifecycleEvent[]
+  // ---- M1 master data ----
+  /// Second meter. `meterValue` remains the primary; machines with both carry
+  /// odometer in one and engine-hours in the other.
+  hourMeterValue  Float    @default(0)
+  chassisNo       String?
+  engineNo        String?
+  insuredValue    Float    @default(0)
+  commissionedOn  DateTime?
+  decommissionedOn DateTime?
   // ---- M7 depreciation ----
   depMethod       String   @default("SLM") // SLM | WDV
   usefulLifeYears Int      @default(8)
@@ -118,6 +130,14 @@ model Driver {
   competencies     Competency[]
   violations       Violation[]
   weighTickets     WeighbridgeTicket[]
+  attendanceLog    Attendance[]
+  documents        PersonDocument[]
+  // ---- M2 master data ----
+  employmentType   String   @default("OWN") // OWN | CONTRACTOR
+  contractorName   String?
+  joinDate         DateTime?
+  bloodGroup       String?
+  emergencyContact String?
 }
 
 model Trip {
@@ -234,6 +254,88 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ==================== M1 — Asset Master ==================== */
+
+/// Every meter reading ever taken, from whatever source. The demo carried a
+/// single `meterValue` on the asset, which meant a wrong entry silently
+/// overwrote the truth and a rollback could only be inferred from fuel entries.
+/// A machine can carry both an odometer and an hour-meter — a backhoe does — so
+/// the type is explicit rather than assumed from the asset class.
+model MeterReading {
+  id         String   @id @default(cuid())
+  assetId    String
+  asset      Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  meterType  String   // ODOMETER | HOURS
+  value      Float
+  date       DateTime @default(now())
+  source     String   @default("MANUAL") // MANUAL | FUEL | SERVICE | GPS | PRODUCTION
+  refId      String?  // originating record, when captured automatically
+  recordedBy String?
+  note       String?
+  /// Set when the reading is lower than the previous one for the same meter.
+  isRollback Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([assetId, meterType, date])
+}
+
+/// Commissioning, transfers, status changes and disposal — the asset's own history.
+model AssetLifecycleEvent {
+  id        String   @id @default(cuid())
+  assetId   String
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  kind      String   // COMMISSIONED | TRANSFERRED | STATUS_CHANGE | OFF_HIRED | DECOMMISSIONED | DISPOSED
+  date      DateTime @default(now())
+  fromValue String?
+  toValue   String?
+  amount    Float    @default(0) // disposal proceeds, transfer cost
+  note      String?
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([assetId, date])
+}
+
+/* ==================== M2 — Personnel Master ==================== */
+
+/// Daily attendance. Drives payroll sanity, and answers "was this operator even
+/// on site on the day that machine logged 9 hours?"
+model Attendance {
+  id        String   @id @default(cuid())
+  driverId  String
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    String   @default("PRESENT") // PRESENT | ABSENT | LEAVE | HALF_DAY | REST
+  shift     String   @default("DAY")     // DAY | NIGHT
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  hours     Float    @default(8)
+  markedBy  String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([driverId, date, shift])
+  @@index([driverId, date])
+  @@index([projectId, date])
+}
+
+/// Personal documents with expiry — the people equivalent of M13's vehicle papers.
+model PersonDocument {
+  id          String   @id @default(cuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  docType     String   // LICENSE | AADHAAR | MEDICAL | POLICE_VERIFICATION | TRAINING | CONTRACT
+  number      String?
+  issueDate   DateTime?
+  expiryDate  DateTime?
+  documentUrl String?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([driverId])
+  @@index([expiryDate])
 }
 
 /* ============ M0 — Identity, RBAC, Audit & Configuration ============ */
