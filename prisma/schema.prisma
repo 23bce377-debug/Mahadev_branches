@@ -81,6 +81,7 @@ model Asset {
   pmSchedules     MaintenanceSchedule[]
   tyres           Tyre[]
   components      MajorComponent[]
+  violations      Violation[]
   // ---- M7 depreciation ----
   depMethod       String   @default("SLM") // SLM | WDV
   usefulLifeYears Int      @default(8)
@@ -107,6 +108,8 @@ model Driver {
   alerts           Alert[]
   fraudCases       FraudCase[]
   production       ProductionLog[]
+  competencies     Competency[]
+  violations       Violation[]
 }
 
 model Trip {
@@ -223,6 +226,49 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ============ M12 — Driver / Operator Management & Safety ============ */
+
+/// What a person is cleared to operate. An excavator operator is not
+/// automatically a crane operator, and assignment should refuse to pretend otherwise.
+model Competency {
+  id          String   @id @default(cuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  assetClass  String
+  level       String   @default("TRAINED") // TRAINED | CERTIFIED | EXPERT
+  certNo      String?
+  certifiedOn DateTime?
+  expiresOn   DateTime?
+  issuedBy    String?
+  createdAt   DateTime @default(now())
+
+  @@unique([driverId, assetClass])
+  @@index([driverId])
+}
+
+/// A safety or conduct event against a person. Points accumulate into the
+/// safety score and decay over time, so old mistakes stop counting forever.
+model Violation {
+  id          String   @id @default(cuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  assetId     String?
+  asset       Asset?   @relation(fields: [assetId], references: [id])
+  type        String   // OVERSPEED | HARSH_BRAKING | IDLING | NO_SEATBELT | PHONE_USE | ACCIDENT | FUEL_MISUSE | DOCUMENT | OTHER
+  severity    String   @default("MINOR") // MINOR | MAJOR | CRITICAL
+  points      Int      @default(1)
+  date        DateTime @default(now())
+  description String?
+  penalty     Float    @default(0)
+  actionTaken String?  // COACHING | WARNING | PENALTY | SUSPENSION | TERMINATION
+  status      String   @default("OPEN") // OPEN | ACTIONED | DISMISSED
+  recordedBy  String?
+  createdAt   DateTime @default(now())
+
+  @@index([driverId, date])
+  @@index([status])
 }
 
 /* ==================== M14 — Preventive & Breakdown Maintenance ==================== */
@@ -704,6 +750,18 @@ model ComplianceDoc {
   issueDate   DateTime
   expiryDate  DateTime
   status      String   @default("Valid") // Valid, Expiring, Expired
+  // ---- M13 ----
+  documentUrl String?
+  reminderDays Int     @default(30)
+  cost        Float    @default(0)
+  vendor      String?
+  /// Chains renewals so a document's history is traceable rather than overwritten.
+  supersedesId String? @unique
+  renewedAt   DateTime?
+  notes       String?
+
+  @@index([assetId, expiryDate])
+  @@index([expiryDate])
 }
 
 model Alert {

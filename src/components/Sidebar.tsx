@@ -27,6 +27,8 @@ import {
   Radar,
   CalendarClock,
   CircleDot,
+  IdCard,
+  FileWarning,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -60,7 +62,9 @@ const NAV = [
       { href: "/maintenance/schedules", label: "Preventive Service", icon: CalendarClock },
       { href: "/tyres", label: "Tyres & Components", icon: CircleDot },
       { href: "/drivers", label: "Drivers & Operators", icon: Users },
+      { href: "/drivers/safety", label: "Safety & Competency", icon: IdCard },
       { href: "/compliance", label: "Compliance", icon: ShieldCheck },
+      { href: "/compliance/audit", label: "Compliance Audit", icon: FileWarning },
       { href: "/notifications", label: "Service Reminders", icon: BellRing },
     ],
   },
