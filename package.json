@@ -12,7 +12,8 @@
     "setup": "prisma generate && prisma db push && node prisma/seed.mjs",
     "db:deploy": "prisma db push && node prisma/seed.mjs",
     "backup": "./scripts-backup.sh",
-    "setup:production": "node prisma/setup-production.mjs"
+    "setup:production": "node prisma/setup-production.mjs",
+    "db:rls": "psql \"$DATABASE_URL_UNPOOLED\" -f prisma/sql/enable-rls.sql"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"
