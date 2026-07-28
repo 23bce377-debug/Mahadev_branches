@@ -2,15 +2,22 @@ import { PrismaClient } from "@prisma/client";
 
 /**
  * Build a runtime-safe connection URL.
- * Neon's pooled endpoint runs PgBouncer (transaction mode). Prisma must disable
- * prepared statements there (`pgbouncer=true`) or it throws intermittent
- * "prepared statement already exists" errors in serverless. We append the right
- * params automatically so it works regardless of how the env var is formatted.
+ *
+ * Both Neon and Supabase front their databases with a transaction-mode pooler
+ * (PgBouncer / Supavisor). Prisma must disable prepared statements against those
+ * or it throws intermittent "prepared statement already exists" errors under
+ * serverless concurrency — the kind of fault that passes every test and then
+ * fails one request in fifty in production.
+ *
+ * The host spelling differs by vendor, so match loosely:
+ *   Neon      ep-xxx-pooler.region.aws.neon.tech
+ *   Supabase  aws-0-region.pooler.supabase.com  (port 6543 = transaction mode)
  */
 function resolveDbUrl(): string | undefined {
   const url = process.env.DATABASE_URL;
   if (!url) return undefined;
-  const isPooled = url.includes("-pooler") || url.includes("pgbouncer");
+  const isPooled =
+    url.includes("pooler") || url.includes("pgbouncer") || url.includes(":6543");
   if (!isPooled || url.includes("pgbouncer=true")) return url;
   const sep = url.includes("?") ? "&" : "?";
   return `${url}${sep}pgbouncer=true&connection_limit=1`;

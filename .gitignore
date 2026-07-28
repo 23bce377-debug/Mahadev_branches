@@ -50,3 +50,10 @@ prisma/*.db
 # issued credentials — never commit, hand these over directly
 CREDENTIALS.local.json
 DRIVER-CREDENTIALS.local.json
+
+# supabase connection string — never commit
+.supabase-url
+.supabase-pooled
+.supabase-direct
+
+.env.local.neon-backup
