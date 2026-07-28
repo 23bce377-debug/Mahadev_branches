@@ -7,6 +7,7 @@ import { getDieselRate } from "@/lib/settings";
 import { driverScorecard, type DriverLite, type ViolationLite, type CompetencyLite } from "@/lib/drivers";
 import { assetCompliance, DOC_LABEL, type DocLite } from "@/lib/compliance";
 import { pmDue, type ScheduleLite } from "@/lib/maintenance";
+import { DriverTripPanel } from "@/components/DriverTripPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,27 @@ export default async function DriverPortal() {
     : [];
 
   const blocking = comp?.findings.filter((f) => f.blocking && (f.state === "expired" || f.state === "missing")) ?? [];
+
+  // The live QR binding, if the driver is currently checked in to a vehicle.
+  const activeSession = me
+    ? await db.tripSession.findFirst({
+        where: { driverId: me.id, status: "ACTIVE" },
+        include: { asset: true },
+        orderBy: { startedAt: "desc" },
+      })
+    : null;
+  const activePanel = activeSession
+    ? {
+        sessionId: activeSession.id,
+        startedAt: activeSession.startedAt.toISOString(),
+        trackingSource: activeSession.trackingSource,
+        vehicle: {
+          id: activeSession.asset.id, code: activeSession.asset.code,
+          registrationNo: activeSession.asset.registrationNo, assetClass: activeSession.asset.assetClass,
+          hasFuelSensor: activeSession.asset.hasFuelSensor, tracking: activeSession.trackingSource,
+        },
+      }
+    : null;
 
   const vehicles = assets.map((a) => ({ id: a.id, code: a.code, regNo: a.registrationNo, name: a.name }));
   const recentData = recent.map((f) => ({
@@ -128,6 +150,8 @@ export default async function DriverPortal() {
           )}
         </div>
       )}
+
+      <DriverTripPanel active={activePanel} hasCamera />
 
       <DriverFuelWizard vehicles={vehicles} driverName={user.name} recent={recentData} defaultProjectId={baseProject?.id ?? null} dieselRate={dieselRate} />
     </LocationGate>

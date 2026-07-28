@@ -53,6 +53,7 @@ model Project {
   weighTickets WeighbridgeTicket[]
   attendance  Attendance[]
   sites       Site[]
+  tripSessions TripSession[]
   equipPlans  EquipmentPlan[]
   allocations Allocation[]
   mobIn       MobilizationOrder[] @relation("MobToProject")
@@ -104,6 +105,20 @@ model Asset {
   lifecycle       AssetLifecycleEvent[]
   allocations     Allocation[]
   mobilizations   MobilizationOrder[]
+  telemetry       TelemetryReading[]
+  fuelLevels      FuelLevelReading[]
+  tripSessions    TripSession[]
+  // ---- M9/M10 telematics & QR ----
+  /// Permanent token encoded in the cabin QR sticker. Never reused.
+  qrToken            String?  @unique
+  telematicsProviderId String?
+  telematicsProvider TelematicsProvider? @relation(fields: [telematicsProviderId], references: [id])
+  /// Provider-side device/vehicle identifier.
+  deviceId           String?
+  /// False for machines with no fuel sensor — those use the photo workflow.
+  hasFuelSensor      Boolean  @default(false)
+  fuelLevelPct       Float?
+  fuelLevelAt        DateTime?
   // ---- M1 master data ----
   /// Second meter. `meterValue` remains the primary; machines with both carry
   /// odometer in one and engine-hours in the other.
@@ -144,6 +159,8 @@ model Driver {
   weighTickets     WeighbridgeTicket[]
   attendanceLog    Attendance[]
   documents        PersonDocument[]
+  tripSessions     TripSession[]
+  fuelLevels       FuelLevelReading[]
   loginAccount     User?
   // ---- M2 master data ----
   employmentType   String   @default("OWN") // OWN | CONTRACTOR
@@ -267,6 +284,135 @@ model FuelReconciliation {
   createdAt       DateTime @default(now())
 
   @@index([tankId, periodEnd])
+}
+
+/* ========== M9/M10 — Telematics, image fuel capture & QR trip sessions ========== */
+
+/// A GPS/telematics vendor the fleet buys tracking from. Credentials live in
+/// environment variables keyed by `apiKeyEnv`, never in the database.
+model TelematicsProvider {
+  id            String   @id @default(cuid())
+  code          String   @unique // MAPMYINDIA | LOCONAV | WHEELSEYE | GENERIC
+  name          String
+  apiBaseUrl    String?
+  /// Name of the env var holding this provider's key, e.g. LOCONAV_API_KEY.
+  apiKeyEnv     String?
+  active        Boolean  @default(true)
+  syncIntervalMin Int    @default(15)
+  lastSyncAt    DateTime?
+  lastSyncStatus String?
+  lastSyncError String?
+  assets        Asset[]
+  readings      TelemetryReading[]
+  createdAt     DateTime @default(now())
+}
+
+/// One telemetry sample. Kept as history rather than overwriting the asset, so a
+/// trip can be reconstructed and a fuel drop can be located in time and place.
+/// This is the table that grows — see the retention note in the scaling plan.
+model TelemetryReading {
+  id           String   @id @default(cuid())
+  assetId      String
+  asset        Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  recordedAt   DateTime @default(now())
+  lat          Float?
+  lng          Float?
+  speedKph     Float?
+  headingDeg   Float?
+  odometerKm   Float?
+  engineHours  Float?
+  /// Tank level as a percentage, and in litres where the provider reports it.
+  fuelLevelPct Float?
+  fuelLevelL   Float?
+  ignitionOn   Boolean?
+  /// GPS_API = pulled from a provider, DEVICE = pushed by a tracker,
+  /// MOBILE = the driver's phone, IMAGE = derived from a verified gauge photo.
+  source       String   @default("DEVICE")
+  providerId   String?
+  provider     TelematicsProvider? @relation(fields: [providerId], references: [id])
+  sessionId    String?
+  session      TripSession? @relation(fields: [sessionId], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([assetId, recordedAt])
+  @@index([sessionId, recordedAt])
+}
+
+/// A fuel level read from a photograph of the gauge, for vehicles with no fuel
+/// sensor. Stored alongside sensor data but never trusted blindly: it carries a
+/// confidence score and, below the threshold, waits for a human to confirm.
+model FuelLevelReading {
+  id             String   @id @default(cuid())
+  assetId        String
+  asset          Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  driverId       String?
+  driver         Driver?  @relation(fields: [driverId], references: [id])
+  sessionId      String?
+  session        TripSession? @relation(fields: [sessionId], references: [id])
+  capturedAt     DateTime @default(now())
+  /// What the model read.
+  levelPct       Float?
+  levelL         Float?
+  odometerKm     Float?
+  /// 0–1. Below the verification threshold the reading is held for review.
+  confidence     Float    @default(0)
+  /// The model's own account of what it saw — kept for disputes.
+  reasoning      String?
+  gaugeType      String?  // ANALOG_NEEDLE | DIGITAL_BAR | DIGITAL_NUMERIC
+  imageUrl       String?
+  lat            Float?
+  lng            Float?
+  status         String   @default("PENDING") // PENDING | VERIFIED | CORRECTED | REJECTED
+  /// Set when a human overrides the machine's reading.
+  correctedPct   Float?
+  verifiedBy     String?
+  verifiedAt     DateTime?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@index([assetId, capturedAt])
+  @@index([status])
+}
+
+/// A driver bound to a vehicle by scanning its cabin QR code. This is the live
+/// binding — who is on which machine right now — and the spine every trip event
+/// hangs off, so a fuel entry or a position always has an accountable person.
+model TripSession {
+  id            String   @id @default(cuid())
+  assetId       String
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  driverId      String
+  driver        Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  /// The login that scanned, so the session is tied to an authenticated session
+  /// and not merely to a person record someone selected from a list.
+  userId        String?
+  projectId     String?
+  project       Project? @relation(fields: [projectId], references: [id])
+  startedAt     DateTime @default(now())
+  endedAt       DateTime?
+  status        String   @default("ACTIVE") // ACTIVE | COMPLETED | ABANDONED
+  /// GPS = provider telemetry, MOBILE = driver's phone, NONE = neither available.
+  trackingSource String  @default("NONE")
+  startLat      Float?
+  startLng      Float?
+  endLat        Float?
+  endLng        Float?
+  startOdometer Float?
+  endOdometer   Float?
+  distanceKm    Float    @default(0)
+  /// How the binding ended: DRIVER = explicit checkout, AUTO = stale timeout,
+  /// ADMIN = forced release.
+  endedBy       String?
+  scanMethod    String   @default("QR") // QR | MANUAL
+  notes         String?
+  readings      TelemetryReading[]
+  fuelReadings  FuelLevelReading[]
+  fuelTxns      FuelTransaction[]
+  createdAt     DateTime @default(now())
+
+  @@index([assetId, status])
+  @@index([driverId, startedAt])
+  @@index([status, startedAt])
 }
 
 /* ============ M4 — Project & Site Master ============ */
@@ -1000,6 +1146,13 @@ model FuelTransaction {
   shift        String?   // DAY | NIGHT
   expectedL    Float     @default(0) // norm-based expectation for this segment
   expectedVarPct Float   @default(0) // (actual - expected) / expected * 100
+  /// The QR session this fill was logged under, so every litre has an
+  /// accountable driver rather than only a vehicle.
+  sessionId    String?
+  session      TripSession? @relation(fields: [sessionId], references: [id])
+  /// SENSOR | IMAGE | MANUAL — how the quantity was established.
+  captureMethod String   @default("MANUAL")
+  captureConfidence Float @default(0)
 
   @@index([assetId, date])
   @@index([tankId, date])

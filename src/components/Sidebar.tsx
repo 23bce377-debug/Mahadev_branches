@@ -34,6 +34,8 @@ import {
   Database,
   UserCheck,
   Navigation,
+  Radio,
+  Camera,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -51,6 +53,8 @@ const NAV = [
       { href: "/fleet", label: "Assets & Equipment", icon: Truck },
       { href: "/master/assets", label: "Asset Master Data", icon: Database },
       { href: "/tracking", label: "Live Tracking", icon: MapPin },
+      { href: "/tracking/sessions", label: "Trips & Telematics", icon: Radio },
+      { href: "/tracking/fuel-verification", label: "Fuel Verification", icon: Camera },
       { href: "/projects", label: "Projects", icon: FolderKanban },
       { href: "/operations", label: "Sites & Operations", icon: Navigation },
     ],
