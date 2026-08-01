@@ -1233,6 +1233,7 @@ model Alert {
   escalatedAt DateTime?
   resolvedAt  DateTime?
   actionUrl   String?
+  assignedTo  String?
 
   @@index([status, severity])
   @@index([category, createdAt])

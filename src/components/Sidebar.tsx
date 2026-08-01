@@ -88,8 +88,7 @@ const NAV = [
       { href: "/reports", label: "Reports & KPIs", icon: BarChart3 },
       { href: "/reports/executive", label: "Executive Dashboard", icon: LayoutDashboard },
       { href: "/loss-prevention", label: "Loss Prevention", icon: Radar },
-      { href: "/alerts", label: "Alerts & Fraud", icon: Bell },
-      { href: "/alerts/rules", label: "Alert Rules", icon: BellRing },
+      { href: "/alerts", label: "Alerts", icon: Bell },
     ],
   },
   {

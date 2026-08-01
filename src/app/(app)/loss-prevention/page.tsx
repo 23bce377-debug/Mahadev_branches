@@ -2,8 +2,10 @@ import { db } from "@/lib/db";
 import { Card, SectionTitle, Badge, StatCard, Progress } from "@/components/ui";
 import { ScanButton, NewCaseForm } from "@/components/LossForms";
 import { scorecard, offenderProfiles, type CaseLite } from "@/lib/loss-prevention";
+import { getFraudIntelligence } from "@/app/(app)/loss-prevention/actions";
 import { inr, num, fmtDate, timeAgo } from "@/lib/utils";
-import { ShieldAlert, HandCoins, IndianRupee, Clock, Repeat2, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { LiveAiPoller } from "@/components/LiveAiPoller";
+import { ShieldAlert, HandCoins, IndianRupee, Clock, Repeat2, SlidersHorizontal, TriangleAlert, Fuel, Gauge } from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +29,7 @@ const DOMAIN_LABEL: Record<string, string> = {
 };
 
 export default async function LossPreventionPage() {
-  const [cases, assets, drivers, ruleCount] = await Promise.all([
+  const [cases, assets, drivers, fraudIntel] = await Promise.all([
     db.fraudCase.findMany({
       include: { asset: { select: { code: true } }, driver: { select: { name: true } }, _count: { select: { evidence: true, recoveries: true } } },
       orderBy: [{ status: "asc" }, { score: "desc" }, { openedAt: "desc" }],
@@ -35,7 +37,7 @@ export default async function LossPreventionPage() {
     }),
     db.asset.findMany({ select: { id: true, code: true, registrationNo: true, name: true }, orderBy: { code: "asc" } }),
     db.driver.findMany({ select: { id: true, name: true, empCode: true }, orderBy: { name: "asc" } }),
-    db.controlRule.count(),
+    getFraudIntelligence(),
   ]);
 
   const assetLabel = new Map(assets.map((a) => [a.id, a.code]));
@@ -64,27 +66,11 @@ export default async function LossPreventionPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/loss-prevention/rules" className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
-            <SlidersHorizontal className="h-4 w-4" /> Rules {ruleCount > 0 && <span className="text-slate-400">({ruleCount})</span>}
-          </Link>
+          <LiveAiPoller />
           <NewCaseForm assets={assetOpts} drivers={driverOpts} />
           <ScanButton />
         </div>
       </div>
-
-      {ruleCount === 0 && (
-        <Card className="border-amber-200">
-          <div className="flex items-start gap-3">
-            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <div>
-              <p className="text-sm font-semibold text-ink-900">Control rules not installed yet</p>
-              <p className="mt-0.5 text-sm text-slate-500">
-                Press <strong>Run Detection Scan</strong> — it installs the rule library on first run, then sweeps every module for signals.
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Open Cases" value={num(sc.openCases)} sub={`${num(sc.totalCases)} total`} accent="rose" icon={<ShieldAlert className="h-5 w-5" />} />
@@ -148,6 +134,89 @@ export default async function LossPreventionPage() {
           </div>
         </Card>
       </div>
+
+      {/* ---- Fraud Intelligence Panel ---- */}
+      {(fraudIntel.fuelTheftSignals.length > 0 || fraudIntel.meterRollbacks.length > 0) && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-0">
+            <div className="p-5 pb-3">
+              <SectionTitle
+                title="Fuel Theft Signals"
+                subtitle={`${fraudIntel.fuelTheftSignals.length} active · ${num(fraudIntel.totalLitresAtRisk)} L at risk (${inr(fraudIntel.totalFuelAtRisk, { compact: true })})`}
+                action={<Fuel className="h-4 w-4 text-rose-400" />}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2.5 font-medium">Asset / Tank</th>
+                    <th className="px-5 py-2.5 font-medium">Source</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Litres</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Value at Risk</th>
+                    <th className="px-5 py-2.5 font-medium">Severity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fraudIntel.fuelTheftSignals.map((sig) => (
+                    <tr key={sig.id} className="border-t border-slate-100 hover:bg-brand-50/30">
+                      <td className="px-5 py-2.5 font-semibold text-ink-900">{sig.assetCode}</td>
+                      <td className="px-5 py-2.5 text-slate-600">{sig.source === "RECEIPT" ? "Short delivery" : "Tank gap"}</td>
+                      <td className="px-5 py-2.5 text-right font-medium text-ink-900">{sig.litres.toFixed(0)} L</td>
+                      <td className="px-5 py-2.5 text-right font-bold text-rose-600">{inr(sig.valueAtRisk, { compact: true })}</td>
+                      <td className="px-5 py-2.5">
+                        <Badge color={sig.severity === "HIGH" ? "bg-rose-100 text-rose-700 ring-rose-600/20" : sig.severity === "MEDIUM" ? "bg-amber-100 text-amber-700 ring-amber-600/20" : "bg-slate-100 text-slate-600 ring-slate-500/20"}>
+                          {sig.severity}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                  {fraudIntel.fuelTheftSignals.length === 0 && (
+                    <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-400">No active fuel theft signals.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <Card className="p-0">
+            <div className="p-5 pb-3">
+              <SectionTitle
+                title="Sensor & Meter Anomalies"
+                subtitle={`${fraudIntel.rollbackCount} meter rollback${fraudIntel.rollbackCount === 1 ? "" : "s"} detected — readings went backwards`}
+                action={<Gauge className="h-4 w-4 text-amber-400" />}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2.5 font-medium">Asset</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Previous</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Current</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Drop</th>
+                    <th className="px-5 py-2.5 font-medium">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fraudIntel.meterRollbacks.map((rb, i) => (
+                    <tr key={i} className="border-t border-slate-100 hover:bg-brand-50/30">
+                      <td className="px-5 py-2.5 font-semibold text-ink-900">{rb.assetCode}</td>
+                      <td className="px-5 py-2.5 text-right text-slate-600">{num(rb.from)}</td>
+                      <td className="px-5 py-2.5 text-right text-slate-600">{num(rb.to)}</td>
+                      <td className="px-5 py-2.5 text-right font-bold text-rose-600">−{num(rb.drop)}</td>
+                      <td className="px-5 py-2.5 text-slate-500">{fmtDate(rb.date)}</td>
+                    </tr>
+                  ))}
+                  {fraudIntel.meterRollbacks.length === 0 && (
+                    <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-400">No meter rollbacks detected. Run a detection scan to check.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Card className="p-0">
         <div className="p-5 pb-3">

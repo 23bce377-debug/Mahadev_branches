@@ -11,7 +11,6 @@ const n = (fd: FormData, k: string) => Number(fd.get(k) ?? 0) || 0;
 
 function refresh(id?: string) {
   revalidatePath("/loss-prevention");
-  revalidatePath("/loss-prevention/rules");
   if (id) revalidatePath(`/loss-prevention/${id}`);
 }
 
@@ -277,4 +276,96 @@ export async function addRecovery(id: string, fd: FormData) {
 export async function deleteCase(id: string) {
   await db.fraudCase.delete({ where: { id } });
   revalidatePath("/loss-prevention");
+}
+
+/* ----------------------------- fraud intelligence ----------------------------- */
+
+export type FuelTheftSignal = {
+  id: string;
+  assetCode: string;
+  source: string;
+  litres: number;
+  valueAtRisk: number;
+  severity: string;
+  reasons: string;
+  status: string;
+};
+
+export type MeterRollbackSignal = {
+  assetCode: string;
+  from: number;
+  to: number;
+  drop: number;
+  date: string;
+};
+
+/**
+ * Fetches fuel theft signals and meter rollback anomalies for the
+ * consolidated fraud intelligence panel on the Loss Prevention page.
+ */
+export async function getFraudIntelligence() {
+  const [anomalies, fuelTxns, assets, tanks] = await Promise.all([
+    db.fuelAnomaly.findMany({
+      where: { status: { in: ["OPEN", "INVESTIGATING"] } },
+      orderBy: { valueAtRisk: "desc" },
+      take: 20,
+    }),
+    db.fuelTransaction.findMany({
+      where: { type: "ISSUE" },
+      include: { asset: { select: { code: true } } },
+      orderBy: { date: "asc" },
+    }),
+    db.asset.findMany({ select: { id: true, code: true } }),
+    db.fuelTank.findMany({ select: { id: true, name: true } }),
+  ]);
+
+  const assetMap = new Map(assets.map((a) => [a.id, a.code]));
+  const tankMap = new Map(tanks.map((t) => [t.id, t.name]));
+
+  const fuelTheftSignals: FuelTheftSignal[] = anomalies.map((a) => ({
+    id: a.id,
+    assetCode: (a.assetId ? assetMap.get(a.assetId) : null) ?? (a.tankId ? tankMap.get(a.tankId) : null) ?? "Unknown",
+    source: a.source,
+    litres: a.litres,
+    valueAtRisk: a.valueAtRisk,
+    severity: a.severity,
+    reasons: a.reasons,
+    status: a.status,
+  }));
+
+  // Detect meter rollbacks: walk each asset's fuel entries in date order
+  const byAsset = new Map<string, typeof fuelTxns>();
+  for (const t of fuelTxns) {
+    if (!t.assetId) continue;
+    const arr = byAsset.get(t.assetId) ?? [];
+    arr.push(t);
+    byAsset.set(t.assetId, arr);
+  }
+
+  const meterRollbacks: MeterRollbackSignal[] = [];
+  for (const [, txns] of byAsset) {
+    for (let i = 1; i < txns.length; i++) {
+      const prev = txns[i - 1], cur = txns[i];
+      if (prev.meterValue > 0 && cur.meterValue > 0 && cur.meterValue < prev.meterValue) {
+        meterRollbacks.push({
+          assetCode: cur.asset?.code ?? "—",
+          from: prev.meterValue,
+          to: cur.meterValue,
+          drop: prev.meterValue - cur.meterValue,
+          date: cur.date.toISOString(),
+        });
+      }
+    }
+  }
+
+  const totalFuelAtRisk = fuelTheftSignals.reduce((s, a) => s + a.valueAtRisk, 0);
+  const totalLitresAtRisk = fuelTheftSignals.reduce((s, a) => s + a.litres, 0);
+
+  return {
+    fuelTheftSignals,
+    meterRollbacks: meterRollbacks.slice(0, 15),
+    totalFuelAtRisk,
+    totalLitresAtRisk,
+    rollbackCount: meterRollbacks.length,
+  };
 }

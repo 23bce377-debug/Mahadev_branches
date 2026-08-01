@@ -13,7 +13,6 @@ const n = (fd: FormData, k: string) => Number(fd.get(k) ?? 0) || 0;
 
 function refresh() {
   revalidatePath("/alerts");
-  revalidatePath("/alerts/rules");
   revalidatePath("/reports");
 }
 
@@ -46,6 +45,29 @@ export async function acknowledgeAlert(id: string) {
 
 export async function resolveAlert(id: string) {
   await db.alert.update({ where: { id }, data: { status: "Resolved", resolvedAt: new Date() } });
+  refresh();
+}
+
+export async function escalateAlert(id: string) {
+  const session = await getSession();
+  await db.alert.update({
+    where: { id },
+    data: { escalatedAt: new Date(), acknowledgedBy: session?.name ?? null },
+  });
+  refresh();
+}
+
+export async function assignAlert(id: string, supervisor: string) {
+  const session = await getSession();
+  await db.alert.update({
+    where: { id },
+    data: {
+      assignedTo: supervisor,
+      acknowledgedBy: session?.name ?? null,
+      acknowledgedAt: new Date(),
+      status: "Acknowledged",
+    },
+  });
   refresh();
 }
 
