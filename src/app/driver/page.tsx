@@ -73,6 +73,11 @@ export default async function DriverPortal() {
         orderBy: { startedAt: "desc" },
       })
     : null;
+
+  // Auto-redirect drivers without an active shift session to duty check-in
+  if (user.role === "DRIVER" && !activeSession) {
+    redirect("/driver/checkin");
+  }
   const activePanel = activeSession
     ? {
         sessionId: activeSession.id,

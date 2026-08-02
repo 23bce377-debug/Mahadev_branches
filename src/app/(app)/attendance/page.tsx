@@ -1,42 +1,52 @@
-import React from "react";
-import { AttendanceDashboard } from "@/components/AttendanceDashboard";
-import { SectionTitle } from "@/components/ui";
-import Link from "next/link";
-import { UserCheck, ShieldCheck, QrCode } from "lucide-react";
+"use client";
 
-export const metadata = {
-  title: "Driver Attendance | FleetView ERP",
-  description: "Comprehensive driver attendance dashboard, daily check-in logs and shift tracking.",
-};
+import React, { useState } from "react";
+import { AttendanceDashboard } from "@/components/AttendanceDashboard";
+import { SupervisorAttendanceApproval } from "@/components/SupervisorAttendanceApproval";
+import { ShieldCheck, ClipboardList } from "lucide-react";
 
 export default function DriverAttendancePage() {
+  const [activeTab, setActiveTab] = useState<"REGISTER" | "APPROVALS">("REGISTER");
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Page Header & Integrated Management Tabs */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Driver & Operator Attendance</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Driver &amp; Operator Attendance Management</h1>
           <p className="text-sm text-slate-500">
-            Real-time daily duty register, shift status, check-in verification & supervisor tracking.
+            Management dashboard for daily attendance registers, shift logs &amp; supervisor approvals.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            href="/driver/checkin"
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-600 shadow-md shadow-brand-500/20"
+        {/* Tab Navigation Controls */}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <button
+            onClick={() => setActiveTab("REGISTER")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
+              activeTab === "REGISTER"
+                ? "bg-white text-brand-600 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <QrCode className="h-4 w-4" /> Driver Check-In Workflow
-          </Link>
-          <Link
-            href="/attendance/approvals"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+            <ClipboardList className="h-4 w-4" /> Attendance Register
+          </button>
+          <button
+            onClick={() => setActiveTab("APPROVALS")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
+              activeTab === "APPROVALS"
+                ? "bg-white text-emerald-600 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <ShieldCheck className="h-4 w-4 text-emerald-600" /> Supervisor Approvals
-          </Link>
+            <ShieldCheck className="h-4 w-4" /> Supervisor Approvals
+          </button>
         </div>
       </div>
 
-      <AttendanceDashboard />
+      {/* Render Selected View */}
+      {activeTab === "REGISTER" && <AttendanceDashboard />}
+      {activeTab === "APPROVALS" && <SupervisorAttendanceApproval />}
     </div>
   );
 }

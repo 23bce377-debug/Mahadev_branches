@@ -5,6 +5,7 @@ import { assetProductivity, projectProduction, unitFor, UNIT_LABEL, type LogLite
 import { inr, num, fmtDate, ASSET_CLASS_LABEL } from "@/lib/utils";
 import { Boxes, Gauge, Droplets, TriangleAlert, Timer, Layers } from "lucide-react";
 import Link from "next/link";
+import { ProductionContainer } from "@/components/ProductionContainer";
 
 export const dynamic = "force-dynamic";
 
@@ -88,26 +89,18 @@ export default async function ProductionPage() {
   const statusColor = (s: string) => s === "above" ? "text-emerald-600" : s === "on" ? "text-brand-700" : s === "below" ? "text-rose-600" : "text-slate-400";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Production &amp; Productivity</h1>
-          <p className="text-sm text-slate-500">
-            What each machine actually produced — and the litres and rupees it took to produce it
-          </p>
+    <ProductionContainer>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-ink-900">Machine Output &amp; Diesel Efficiency Summary</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {norms.length === 0 && <SeedProdNormsButton />}
+            <ProdNormForm classes={classOpts} />
+            <ProductionForm assets={assetOpts} projects={projOpts} drivers={driverOpts} />
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/production/entry"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-sm font-bold text-white hover:bg-brand-600 shadow-md shadow-brand-500/20"
-          >
-            + Daily Production Entry
-          </Link>
-          {norms.length === 0 && <SeedProdNormsButton />}
-          <ProdNormForm classes={classOpts} />
-          <ProductionForm assets={assetOpts} projects={projOpts} drivers={driverOpts} />
-        </div>
-      </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Tonnage Moved" value={`${num(totalTonnage)} t`} sub="last 90 days" accent="brand" icon={<Boxes className="h-5 w-5" />} />
@@ -283,5 +276,6 @@ export default async function ProductionPage() {
         </div>
       </Card>
     </div>
+    </ProductionContainer>
   );
 }

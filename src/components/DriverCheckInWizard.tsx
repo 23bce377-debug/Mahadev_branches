@@ -128,7 +128,12 @@ export function DriverCheckInWizard() {
       // Ignore quota error
     }
 
-    setTimeout(() => setIsSubmitting(false), 500);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      if (typeof window !== "undefined") {
+        window.location.href = "/driver";
+      }
+    }, 600);
   };
 
   const handleEndShift = () => {
