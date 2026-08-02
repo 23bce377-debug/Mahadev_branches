@@ -1,14 +1,26 @@
 import React from "react";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { SupervisorAttendanceApproval } from "@/components/SupervisorAttendanceApproval";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Supervisor Attendance Approvals | FleetView ERP",
   description: "Supervisor verification queue for driver check-ins, GPS proofs, selfies, safety checklists & working hours.",
 };
 
-export default function SupervisorApprovalsPage() {
+export default async function SupervisorApprovalsPage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  // Role Gate: Only supervisors, site managers and administrators can access approval queue
+  if (session.role === "DRIVER") {
+    redirect("/driver/checkin");
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -20,7 +32,7 @@ export default function SupervisorApprovalsPage() {
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-ink-900">Supervisor Attendance Approvals</h1>
         <p className="text-sm text-slate-500">
-          Verify driver check-in selfies, GPS location proofs, safety checklist passes, overtime hours & approve shift logs.
+          Verify driver check-in selfies, GPS location proofs, safety checklist passes, overtime hours &amp; approve shift logs.
         </p>
       </div>
 

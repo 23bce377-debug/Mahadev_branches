@@ -111,8 +111,11 @@ function generateAttendanceData(): AttendanceRecord[] {
   return records;
 }
 
-export function AttendanceDashboard() {
-  const [data] = useState<AttendanceRecord[]>(generateAttendanceData);
+export function AttendanceDashboard({ dbSessions }: { dbSessions?: any[] }) {
+  const [data] = useState<AttendanceRecord[]>(() => {
+    if (dbSessions && dbSessions.length > 0) return dbSessions;
+    return generateAttendanceData();
+  });
   const [search, setSearch] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");

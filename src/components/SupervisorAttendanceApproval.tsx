@@ -89,8 +89,11 @@ function generatePendingApprovals(): PendingApproval[] {
   });
 }
 
-export function SupervisorAttendanceApproval() {
-  const [approvals, setApprovals] = useState<PendingApproval[]>(generatePendingApprovals);
+export function SupervisorAttendanceApproval({ dbSessions }: { dbSessions?: any[] }) {
+  const [approvals, setApprovals] = useState<PendingApproval[]>(() => {
+    if (dbSessions && dbSessions.length > 0) return dbSessions;
+    return generatePendingApprovals();
+  });
   const [activeTab, setActiveTab] = useState<"PENDING" | "ALL" | "ANALYTICS">("PENDING");
   const [search, setSearch] = useState("");
 
