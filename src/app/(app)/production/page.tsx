@@ -9,16 +9,36 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function ProductionPage() {
-  const since = new Date(); since.setDate(since.getDate() - 90);
+  const since = new Date(); since.setDate(since.getDate() - 30);
 
-  const [logs, assets, projects, drivers, norms, fuel] = await Promise.all([
-    db.productionLog.findMany({ where: { date: { gte: since } }, orderBy: { date: "desc" }, take: 2000 }),
-    db.asset.findMany({ orderBy: { code: "asc" } }),
-    db.project.findMany({ orderBy: { code: "asc" } }),
-    db.driver.findMany({ orderBy: { name: "asc" } }),
-    db.productionNorm.findMany(),
-    db.fuelTransaction.groupBy({ by: ["assetId"], where: { type: "ISSUE", date: { gte: since } }, _sum: { quantity: true, amount: true } }),
-  ]);
+  const logs = await db.productionLog.findMany({
+    where: { date: { gte: since } },
+    select: {
+      id: true, assetId: true, date: true, shift: true, trips: true, tonnage: true,
+      volumeM3: true, cycles: true, workedHours: true, idleHours: true, distanceKm: true,
+      leadKm: true, material: true, projectId: true, driverId: true, source: true,
+    },
+    orderBy: { date: "desc" },
+    take: 300,
+  });
+  const assets = await db.asset.findMany({
+    select: { id: true, code: true, name: true, registrationNo: true, assetClass: true, category: true },
+    orderBy: { code: "asc" },
+  });
+  const projects = await db.project.findMany({
+    select: { id: true, code: true, name: true },
+    orderBy: { code: "asc" },
+  });
+  const drivers = await db.driver.findMany({
+    select: { id: true, empCode: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  const norms = await db.productionNorm.findMany();
+  const fuel = await db.fuelTransaction.groupBy({
+    by: ["assetId"],
+    where: { type: "ISSUE", date: { gte: since } },
+    _sum: { quantity: true, amount: true },
+  });
 
   const assetOpts = assets.map((a) => ({ id: a.id, label: `${a.code} — ${a.registrationNo ?? a.name} (${ASSET_CLASS_LABEL[a.assetClass] ?? a.assetClass})` }));
   const projOpts = projects.map((p) => ({ id: p.id, label: `${p.code} — ${p.name}` }));
@@ -77,6 +97,12 @@ export default async function ProductionPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href="/production/entry"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-sm font-bold text-white hover:bg-brand-600 shadow-md shadow-brand-500/20"
+          >
+            + Daily Production Entry
+          </Link>
           {norms.length === 0 && <SeedProdNormsButton />}
           <ProdNormForm classes={classOpts} />
           <ProductionForm assets={assetOpts} projects={projOpts} drivers={driverOpts} />
@@ -132,7 +158,7 @@ export default async function ProductionPage() {
                   return (
                     <tr key={r.asset.id} className="border-t border-slate-100 align-top hover:bg-brand-50/30">
                       <td className="px-5 py-3">
-                        <Link href={`/fleet/${r.asset.id}`} className="font-semibold text-brand-700 hover:underline">{r.asset.code}</Link>
+                        <Link href={`/production/${r.asset.id}`} className="font-semibold text-brand-700 hover:underline">{r.asset.code}</Link>
                         <p className="text-xs text-slate-400">{r.days} day{r.days === 1 ? "" : "s"} logged</p>
                       </td>
                       <td className="px-5 py-3 text-slate-600">{ASSET_CLASS_LABEL[r.asset.assetClass] ?? r.asset.assetClass}</td>
