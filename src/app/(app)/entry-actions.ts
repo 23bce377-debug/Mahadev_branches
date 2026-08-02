@@ -69,12 +69,47 @@ export async function deleteAsset(id: string) {
 
 /* ----------------------------- DRIVERS ----------------------------- */
 export async function saveDriver(id: string | null, fd: FormData) {
+  const phone = s(fd, "phone");
+
+  // Phone format validation — 10-digit Indian mobile number (no country code).
+  // The regex accepts an optional leading +91 or 0 prefix before the 10 digits.
+  // Source: standard Indian telecom numbering plan (TRAI); digits 6–9 as first digit
+  // covers all current Jio/Airtel/Vi/BSNL ranges.
+  if (phone && !/^(?:\+91|91|0)?[6-9]\d{9}$/.test(phone)) {
+    throw new Error("Phone must be a valid 10-digit Indian mobile number (e.g. 9XXXXXXXXX).");
+  }
+
+  // License number format: [STATE:2alpha][RTO:2digits] [YEAR:4digits][SERIAL:7digits]
+  // Confirmed team format example: RJ14 20241234567
+  // The space between RTO code and year is optional to handle legacy entries without it.
+  // Case-insensitive — stored/displayed as-is but both RJ14 and rj14 are accepted on entry.
+  // Note: existing seed data may pre-date this validation; the check only runs on new saves.
+  const licenseNo = s(fd, "licenseNo");
+  if (licenseNo && !/^[A-Za-z]{2}\d{2}\s?\d{11}$/.test(licenseNo)) {
+    throw new Error(
+      'License number must follow the format: state code + RTO code + year + serial (e.g. RJ14 20241234567).'
+    );
+  }
+
+
+  // Duplicate phone check — two drivers must not share the same phone number.
+  if (phone) {
+    const existing = await db.driver.findFirst({
+      where: { phone, ...(id ? { NOT: { id } } : {}) },
+    });
+    if (existing) {
+      throw new Error(
+        `Phone number is already registered to ${existing.name} (${existing.empCode}).`
+      );
+    }
+  }
+
   const data = {
     empCode: s(fd, "empCode"),
     name: s(fd, "name"),
-    phone: s(fd, "phone"),
+    phone,
     type: s(fd, "type") || "DRIVER",
-    licenseNo: s(fd, "licenseNo"),
+    licenseNo,
     licenseExpiry: new Date(s(fd, "licenseExpiry") || Date.now()),
     certifications: s(fd, "certifications"),
     safetyScore: n(fd, "safetyScore") || 80,
