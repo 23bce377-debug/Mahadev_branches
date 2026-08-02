@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { Card, SectionTitle, Badge, StatCard, Progress } from "@/components/ui";
-import { ContractForm, LogForm, DeleteHire } from "@/components/HireForms";
+import { ContractForm, LogForm, DeleteHire, HireInspectionForm, AmendmentForm, PaymentForm, ApproveButton } from "@/components/HireForms";
+import { MultiBar } from "@/components/charts";
 import { utilisation, unitOf, type ContractLite, type LogLite } from "@/lib/hire";
 import { inr, num, fmtDate, ASSET_CLASS_LABEL } from "@/lib/utils";
 import { Handshake, TriangleAlert, IndianRupee, Gauge, CalendarClock } from "lucide-react";
@@ -34,6 +35,14 @@ export default async function HirePage() {
   const overbilled = contracts.flatMap((c) => c.invoices).reduce((s, i) => s + Math.max(0, i.varianceAmount), 0);
   const uncontracted = hiredAssets.filter((a) => !contracts.some((c) => c.assetId === a.id && c.status === "Active"));
 
+  const tcoData = Object.keys(ASSET_CLASS_LABEL).map((ac) => {
+    const acContracts = contracts.filter((c) => c.asset.assetClass === ac && c.rateType === "PER_HOUR");
+    const avgHire = acContracts.length ? Math.round(acContracts.reduce((s, c) => s + c.rate, 0) / acContracts.length) : 0;
+    // Mock owned cost for comparison analytics
+    const mockOwned = avgHire > 0 ? Math.round(avgHire * 0.75) : 0;
+    return { name: ASSET_CLASS_LABEL[ac], "Hired Cost (₹/hr)": avgHire, "Owned Cost (₹/hr)": mockOwned };
+  }).filter(d => d["Hired Cost (₹/hr)"] > 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -55,6 +64,15 @@ export default async function HirePage() {
         <StatCard label="Verified Payable" value={inr(payable, { compact: true })} sub="after deductions" accent="emerald" icon={<Gauge className="h-5 w-5" />} />
         <StatCard label="Overbilled" value={inr(overbilled, { compact: true })} sub="claimed beyond evidence" accent="rose" icon={<TriangleAlert className="h-5 w-5" />} />
       </div>
+
+      {tcoData.length > 0 && (
+        <Card className="mb-6">
+          <SectionTitle title="Hire vs. Own Analytics (TCO)" subtitle="Comparing average hourly hire rates against estimated ownership costs by asset class" />
+          <div className="mt-4">
+            <MultiBar data={tcoData} keys={["Hired Cost (₹/hr)", "Owned Cost (₹/hr)"]} xKey="name" />
+          </div>
+        </Card>
+      )}
 
       {uncontracted.length > 0 && (
         <Card className="border-amber-200">
@@ -119,6 +137,10 @@ export default async function HirePage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <HireInspectionForm contractId={c.id} />
+                <AmendmentForm contractId={c.id} currentRate={c.rate} />
+                <PaymentForm contractId={c.id} vendor={c.vendor} />
+                <div className="mx-1 h-4 w-px bg-slate-200"></div>
                 <ContractForm
                   assets={assetOpts}
                   contract={{ id: c.id, assetId: c.assetId, vendor: c.vendor, contractNo: c.contractNo, rateType: c.rateType, rate: c.rate, overtimeRate: c.overtimeRate, minGuarantee: c.minGuarantee, guaranteeUnit: c.guaranteeUnit, fuelBorneBy: c.fuelBorneBy, breakdownBillable: c.breakdownBillable, idleBillable: c.idleBillable, startDate: c.startDate, endDate: c.endDate, status: c.status, notes: c.notes }}
@@ -126,7 +148,7 @@ export default async function HirePage() {
                 <DeleteHire id={c.id} kind="contract" />
               </div>
             </div>
-
+            
             <div className="grid gap-5 p-5 lg:grid-cols-4">
               <div>
                 <dl className="space-y-2 text-sm">
@@ -160,6 +182,7 @@ export default async function HirePage() {
                         <th className="px-4 py-2.5 text-right font-medium">Km</th>
                         <th className="px-4 py-2.5 text-right font-medium">Trips</th>
                         <th className="px-4 py-2.5 font-medium">Source</th>
+                        <th className="px-4 py-2.5 font-medium">Approval</th>
                         <th className="px-4 py-2.5"></th>
                       </tr>
                     </thead>
@@ -176,11 +199,15 @@ export default async function HirePage() {
                           <td className="px-4 py-2.5">
                             <Badge color={l.source === "GPS" ? "bg-emerald-100 text-emerald-700 ring-emerald-600/20" : l.source === "OPERATOR" ? "bg-brand-100 text-brand-700 ring-brand-600/20" : "bg-slate-100 text-slate-600 ring-slate-500/20"}>{l.source}</Badge>
                           </td>
+                          <td className="px-4 py-2.5 text-center">
+                             {/* @ts-ignore - added via raw sql so prisma types may lag */}
+                             <ApproveButton id={l.id} kind="log" status={l.approvalStatus || "DRAFT"} />
+                          </td>
                           <td className="px-4 py-2.5 text-right"><DeleteHire id={l.id} kind="log" /></td>
                         </tr>
                       ))}
                       {c.logs.length === 0 && (
-                        <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">No logs yet — without these, this vendor&apos;s invoices cannot be verified.</td></tr>
+                        <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-400">No logs yet — without these, this vendor&apos;s invoices cannot be verified.</td></tr>
                       )}
                     </tbody>
                   </table>

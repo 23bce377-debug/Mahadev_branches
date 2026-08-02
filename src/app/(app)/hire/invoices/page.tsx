@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { Card, SectionTitle, Badge, StatCard } from "@/components/ui";
-import { InvoiceForm, ReverifyButton, InvoiceStatusForm, DeleteHire } from "@/components/HireForms";
+import { InvoiceForm, ReverifyButton, InvoiceStatusForm, DeleteHire, ApproveButton } from "@/components/HireForms";
 import { unitOf } from "@/lib/hire";
 import { inr, num, fmtDate } from "@/lib/utils";
 import { FileCheck2, TriangleAlert, IndianRupee, HandCoins, Fuel } from "lucide-react";
@@ -82,6 +82,7 @@ export default async function HireInvoicesPage() {
                   <div className="flex items-center gap-2">
                     <ReverifyButton id={i.id} />
                     <InvoiceStatusForm invoice={{ id: i.id, status: i.status, recovered: i.recovered, findings: i.findings }} />
+                    <ApproveButton id={i.id} kind="invoice" status={i.status} />
                     <DeleteHire id={i.id} kind="invoice" />
                   </div>
                 </div>

@@ -20,7 +20,7 @@ function resolveDbUrl(): string | undefined {
     url.includes("pooler") || url.includes("pgbouncer") || url.includes(":6543");
   if (!isPooled || url.includes("pgbouncer=true")) return url;
   const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}pgbouncer=true&connection_limit=1`;
+  return `${url}${sep}pgbouncer=true`;
 }
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };

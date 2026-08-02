@@ -4,7 +4,7 @@ import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { saveContract, saveLog, saveInvoice, reverifyInvoice, updateInvoiceStatus, deleteLog, deleteInvoice, deleteContract } from "@/app/(app)/hire/actions";
+import { saveContract, saveLog, saveInvoice, reverifyInvoice, updateInvoiceStatus, deleteLog, deleteInvoice, deleteContract, saveHireInspection, saveContractAmendment, saveHirePayment, deleteInspection, deleteAmendment, deletePayment, approveHireLog, approveHireInvoice } from "@/app/(app)/hire/actions";
 
 type Opt = { id: string; label: string };
 
@@ -73,9 +73,14 @@ function SubmitBar({ pending, onCancel, label = "Save" }: { pending: boolean; on
   );
 }
 
-function Trigger({ onClick, children, tone = "brand" }: { onClick: () => void; children: ReactNode; tone?: "brand" | "ghost" }) {
+function Trigger({ onClick, children, tone = "brand", size = "md" }: { onClick: () => void; children: ReactNode; tone?: "brand" | "ghost" | "outline"; size?: "sm" | "md" }) {
+  const sizeClasses = size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-4 py-2 text-sm";
+  const toneClasses = tone === "brand" ? "bg-brand-600 text-white hover:bg-brand-700 border border-transparent" :
+                      tone === "outline" ? "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-sm" :
+                      "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50";
+                      
   return (
-    <button onClick={onClick} className={cn("inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold", tone === "brand" ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50")}>
+    <button onClick={onClick} className={cn("inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors", sizeClasses, toneClasses)}>
       {children}
     </button>
   );
@@ -245,7 +250,7 @@ export function InvoiceStatusForm({ invoice }: { invoice: { id: string; status: 
 
 /* --------------------------------- deletes --------------------------------- */
 
-export function DeleteHire({ id, kind }: { id: string; kind: "log" | "invoice" | "contract" }) {
+export function DeleteHire({ id, kind }: { id: string; kind: "log" | "invoice" | "contract" | "inspection" | "amendment" | "payment" }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -253,7 +258,10 @@ export function DeleteHire({ id, kind }: { id: string; kind: "log" | "invoice" |
       onClick={() => start(async () => {
         if (kind === "log") await deleteLog(id);
         else if (kind === "invoice") await deleteInvoice(id);
-        else await deleteContract(id);
+        else if (kind === "contract") await deleteContract(id);
+        else if (kind === "inspection") await deleteInspection(id);
+        else if (kind === "amendment") await deleteAmendment(id);
+        else await deletePayment(id);
         router.refresh();
       })}
       disabled={pending}
@@ -261,6 +269,109 @@ export function DeleteHire({ id, kind }: { id: string; kind: "log" | "invoice" |
       aria-label="Delete"
     >
       {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+    </button>
+  );
+}
+
+/* --------------------------------- new features --------------------------------- */
+
+export function HireInspectionForm({ contractId }: { contractId: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="outline" size="sm"><Plus className="h-3.5 w-3.5" /> Inspection</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Record Inspection" subtitle="Log machine intake or release conditions.">
+        <form action={(fd) => start(async () => { await saveHireInspection(contractId, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Type" name="type" required options={[{ value: "ON_HIRE", label: "On-Hire (Intake)" }, { value: "OFF_HIRE", label: "Off-Hire (Release)" }]} />
+          <Inp label="Date" name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+          <Inp label="Meter Value" name="meterValue" type="number" step="0.1" required defaultValue={0} />
+          <Inp label="Fuel Level %" name="fuelLevelPct" type="number" step="1" />
+          <Sel label="Condition" name="condition" required options={[{ value: "GOOD", label: "Good" }, { value: "FAIR", label: "Fair" }, { value: "POOR", label: "Poor" }]} />
+          <Inp label="Inspector" name="inspector" placeholder="Site engineer name" />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Damages / Remarks</span>
+            <textarea name="damages" rows={2} className={inputCls} />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Save Inspection" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function AmendmentForm({ contractId, currentRate }: { contractId: string, currentRate: number }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="outline" size="sm"><Plus className="h-3.5 w-3.5" /> Revise Rate</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Revise Hire Rate" subtitle="Record a rate amendment over time so past invoices remain valid under the old rate.">
+        <form action={(fd) => start(async () => { await saveContractAmendment(contractId, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Inp label="Effective Date" name="effectiveDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+          <Inp label="Previous Rate ₹" name="previousRate" type="number" step="0.01" required defaultValue={currentRate} />
+          <Inp label="New Rate ₹" name="newRate" type="number" step="0.01" required />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Reason</span>
+            <input name="reason" className={inputCls} placeholder="e.g. Fuel price escalation" required />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Apply Revision" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function PaymentForm({ contractId, vendor }: { contractId?: string, vendor: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="outline" size="sm"><Plus className="h-3.5 w-3.5" /> Advance / Payment</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Record Vendor Payment / Advance" subtitle="Track mobilization advances and payments to calculate outstanding balances.">
+        <form action={(fd) => start(async () => { await saveHirePayment(fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="contractId" value={contractId ?? ""} />
+          <input type="hidden" name="vendor" value={vendor} />
+          <Inp label="Date" name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+          <Sel label="Type" name="type" required options={[{ value: "ADVANCE", label: "Mobilization Advance" }, { value: "INVOICE_PAYMENT", label: "Invoice Payment" }, { value: "DEDUCTION", label: "Other Deduction" }]} />
+          <Inp label="Amount ₹" name="amount" type="number" step="0.01" required />
+          <Inp label="Reference No." name="referenceNo" placeholder="Cheque / UTR" />
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Notes</span>
+            <input name="notes" className={inputCls} placeholder="e.g. Transport advance" />
+          </label>
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Save Payment" /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function ApproveButton({ id, kind, status }: { id: string; kind: "log" | "invoice", status: string }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  
+  if (status === "APPROVED") {
+    return <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600 ring-1 ring-inset ring-emerald-600/20">Approved</span>;
+  }
+  
+  return (
+    <button
+      onClick={() => start(async () => {
+        if (kind === "log") await approveHireLog(id, "APPROVED");
+        else await approveHireInvoice(id);
+        router.refresh();
+      })}
+      disabled={pending}
+      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 disabled:opacity-60"
+    >
+      {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Approve
     </button>
   );
 }

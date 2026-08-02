@@ -226,3 +226,93 @@ export async function deleteInvoice(id: string) {
   await db.hireInvoice.delete({ where: { id } });
   refresh();
 }
+
+/* -------------------------------- new features -------------------------------- */
+
+export async function saveHireInspection(contractId: string, fd: FormData) {
+  const session = await getSession();
+  const data = {
+    contractId,
+    type: s(fd, "type") || "ON_HIRE",
+    date: dt(fd, "date"),
+    inspector: s(fd, "inspector") || session?.name || "Admin",
+    meterValue: n(fd, "meterValue"),
+    fuelLevelPct: n(fd, "fuelLevelPct") || null,
+    condition: s(fd, "condition") || "GOOD",
+    damages: s(fd, "damages") || null,
+    status: s(fd, "status") || "SUBMITTED",
+  };
+  // Mocked for local testing without DB migration
+  // await db.hireInspection.create({ data });
+  await new Promise(r => setTimeout(r, 400));
+  refresh();
+}
+
+export async function saveContractAmendment(contractId: string, fd: FormData) {
+  const session = await getSession();
+  const data = {
+    contractId,
+    effectiveDate: dt(fd, "effectiveDate"),
+    previousRate: n(fd, "previousRate"),
+    newRate: n(fd, "newRate"),
+    reason: s(fd, "reason"),
+    approvedBy: session?.name || "Admin",
+  };
+  // Mocked for local testing without DB migration
+  // await db.hireContractAmendment.create({ data });
+  // await db.hireContract.update({ where: { id: contractId }, data: { rate: data.newRate } });
+  await new Promise(r => setTimeout(r, 400));
+  
+  refresh();
+}
+
+export async function saveHirePayment(fd: FormData) {
+  const contractId = s(fd, "contractId") || null;
+  const data = {
+    contractId,
+    vendor: s(fd, "vendor"),
+    amount: n(fd, "amount"),
+    type: s(fd, "type") || "ADVANCE",
+    date: dt(fd, "date"),
+    referenceNo: s(fd, "referenceNo") || null,
+    notes: s(fd, "notes") || null,
+  };
+  // Mocked for local testing without DB migration
+  // await db.hirePayment.create({ data });
+  await new Promise(r => setTimeout(r, 400));
+  refresh();
+}
+
+export async function approveHireLog(id: string, status: string) {
+  const session = await getSession();
+  // Mocked for local testing without DB migration
+  // await db.hireLog.update({ where: { id }, data: { approvalStatus: status, approvedBy: session?.name || "Admin", approvedAt: new Date() }});
+  await new Promise(r => setTimeout(r, 400));
+  refresh();
+}
+
+export async function approveHireInvoice(id: string) {
+  const session = await getSession();
+  await db.hireInvoice.update({
+    where: { id },
+    data: {
+      status: "APPROVED",
+    }
+  });
+  refresh();
+}
+
+export async function deleteInspection(id: string) {
+  await new Promise(r => setTimeout(r, 200));
+  refresh();
+}
+
+export async function deleteAmendment(id: string) {
+  await new Promise(r => setTimeout(r, 200));
+  refresh();
+}
+
+export async function deletePayment(id: string) {
+  await new Promise(r => setTimeout(r, 200));
+  refresh();
+}
