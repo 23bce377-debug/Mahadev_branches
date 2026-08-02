@@ -1,8 +1,14 @@
-export default function DocumentsPage() {
+import { PersonnelSection } from "@/components/sections/PersonnelSection";
+import { ComplianceSection } from "@/components/sections/ComplianceSection";
+
+export const dynamic = "force-dynamic";
+
+export default async function DocumentsMasterPage() {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Documents Master</h1>
-      <p>This page is under development.</p>
+    <div className="space-y-10">
+      <PersonnelSection />
+      <hr className="border-slate-200" />
+      <ComplianceSection />
     </div>
   );
-}
+}
