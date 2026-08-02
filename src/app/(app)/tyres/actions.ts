@@ -16,6 +16,7 @@ function refresh() {
 /* ---------------------------------- tyres ---------------------------------- */
 
 export async function saveTyre(id: string | null, fd: FormData) {
+  const status = s(fd, "status") || "IN_STOCK";
   const data = {
     serialNo: s(fd, "serialNo"),
     make: s(fd, "make"),
@@ -26,12 +27,16 @@ export async function saveTyre(id: string | null, fd: FormData) {
     currentTreadMm: n(fd, "currentTreadMm") || n(fd, "treadNewMm") || 20,
     expectedLifeKm: n(fd, "expectedLifeKm") || 60000,
     purchaseDate: s(fd, "purchaseDate") ? new Date(s(fd, "purchaseDate")) : null,
+    status,
+    warehouseId: status === "IN_USE" ? null : (s(fd, "warehouseId") || null),
+    ...(status !== "IN_USE" ? { assetId: null, position: null } : {}),
   };
   if (!data.serialNo) throw new Error("Serial number is required — serial-level tracking is what makes swaps visible");
   if (id) await db.tyre.update({ where: { id }, data });
   else await db.tyre.create({ data });
   refresh();
 }
+
 
 export async function deleteTyre(id: string) {
   await db.tyre.delete({ where: { id } });
@@ -56,6 +61,7 @@ export async function fitTyre(fd: FormData) {
       position: s(fd, "position") || null,
       status: "IN_USE",
       fittedMeter: meter,
+      warehouseId: null, // Clear warehouse when in use
       ...(tread > 0 ? { currentTreadMm: tread } : {}),
     },
   });
@@ -77,10 +83,11 @@ export async function removeTyre(fd: FormData) {
   if (!t) throw new Error("Tyre not found");
 
   const meter = n(fd, "meterValue") || t.asset?.meterValue || 0;
-  const ranKm = t.fittedMeter > 0 && meter > t.fittedMeter ? meter - t.fittedMeter : 0;
+  const ranKm = t.fittedMeter != null && meter > t.fittedMeter ? meter - t.fittedMeter : 0;
   const tread = n(fd, "treadMm");
   const reason = s(fd, "reason") || "WEAR";
   const session = await getSession();
+  const warehouseId = s(fd, "warehouseId") || null;
 
   const scrap = reason === "BURST" || reason === "CUT" || s(fd, "scrap") === "true";
 
@@ -92,6 +99,7 @@ export async function removeTyre(fd: FormData) {
       status: scrap ? "SCRAPPED" : "REMOVED",
       totalKm: t.totalKm + ranKm,
       fittedMeter: 0,
+      warehouseId: scrap ? null : warehouseId, // Assign to warehouse if not scrapped
       ...(tread > 0 ? { currentTreadMm: tread } : {}),
     },
   });
@@ -131,10 +139,18 @@ export async function retreadTyre(fd: FormData) {
   if (!t) throw new Error("Tyre not found");
   const tread = n(fd, "treadMm") || t.treadNewMm;
   const session = await getSession();
+  const warehouseId = s(fd, "warehouseId") || null;
 
   await db.tyre.update({
     where: { id: tyreId },
-    data: { status: "IN_STOCK", currentTreadMm: tread, retreadCount: t.retreadCount + 1, assetId: null, position: null },
+    data: {
+      status: "IN_STOCK",
+      currentTreadMm: tread,
+      retreadCount: t.retreadCount + 1,
+      assetId: null,
+      position: null,
+      warehouseId, // Assign to warehouse after retreading
+    },
   });
   await db.tyreEvent.create({
     data: {
@@ -149,17 +165,19 @@ export async function retreadTyre(fd: FormData) {
 /* ------------------------------ major components ------------------------------ */
 
 export async function saveComponent(id: string | null, fd: FormData) {
+  const status = s(fd, "status") || "IN_STOCK";
   const data = {
     serialNo: s(fd, "serialNo"),
     type: s(fd, "type") || "OTHER",
     make: s(fd, "make") || null,
-    assetId: s(fd, "assetId") || null,
-    status: s(fd, "status") || "IN_STOCK",
+    assetId: status === "IN_USE" ? (s(fd, "assetId") || null) : null,
+    status,
     cost: n(fd, "cost"),
     expectedLifeHours: n(fd, "expectedLifeHours") || 8000,
     hoursUsed: n(fd, "hoursUsed"),
-    fittedMeter: n(fd, "fittedMeter"),
-    fittedDate: s(fd, "fittedDate") ? new Date(s(fd, "fittedDate")) : null,
+    fittedMeter: status === "IN_USE" ? n(fd, "fittedMeter") : 0,
+    fittedDate: status === "IN_USE" ? (s(fd, "fittedDate") ? new Date(s(fd, "fittedDate")) : null) : null,
+    warehouseId: status === "IN_USE" ? null : (s(fd, "warehouseId") || null),
     notes: s(fd, "notes") || null,
   };
   if (!data.serialNo) throw new Error("Serial number is required");
@@ -170,5 +188,63 @@ export async function saveComponent(id: string | null, fd: FormData) {
 
 export async function deleteComponent(id: string) {
   await db.majorComponent.delete({ where: { id } });
+  refresh();
+}
+
+/** Transfer a tyre from its current warehouse/status to another warehouse */
+export async function transferTyre(fd: FormData) {
+  const tyreId = s(fd, "tyreId");
+  const warehouseId = s(fd, "warehouseId");
+  if (!tyreId || !warehouseId) throw new Error("Tyre and Destination Warehouse are required");
+
+  const tyre = await db.tyre.findUnique({ where: { id: tyreId } });
+  if (!tyre) throw new Error("Tyre not found");
+
+  const targetWh = await db.inventoryWarehouse.findUnique({ where: { id: warehouseId } });
+  if (!targetWh) throw new Error("Destination warehouse not found");
+
+  const session = await getSession();
+
+  await db.tyre.update({
+    where: { id: tyreId },
+    data: {
+      status: "IN_STOCK",
+      assetId: null,
+      position: null,
+      warehouseId,
+    },
+  });
+
+  await db.tyreEvent.create({
+    data: {
+      tyreId,
+      kind: "ROTATE",
+      note: `Warehouse Transfer to ${targetWh.name} (${targetWh.code})`,
+      by: session?.name ?? "System",
+      date: new Date(),
+    },
+  });
+
+  refresh();
+}
+
+/** Transfer a major component from its current warehouse/status to another warehouse */
+export async function transferComponent(fd: FormData) {
+  const componentId = s(fd, "componentId");
+  const warehouseId = s(fd, "warehouseId");
+  if (!componentId || !warehouseId) throw new Error("Component and Destination Warehouse are required");
+
+  const component = await db.majorComponent.findUnique({ where: { id: componentId } });
+  if (!component) throw new Error("Component not found");
+
+  await db.majorComponent.update({
+    where: { id: componentId },
+    data: {
+      status: "IN_STOCK",
+      assetId: null,
+      warehouseId,
+    },
+  });
+
   refresh();
 }

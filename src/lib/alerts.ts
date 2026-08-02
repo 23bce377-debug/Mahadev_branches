@@ -132,7 +132,7 @@ export function sweepAlerts(input: SweepInput, now = new Date()): Candidate[] {
         severity: sev(rules, "PM_OVERDUE", "Critical"),
         title: `Service overdue — ${p.assetCode}`,
         message: `${p.taskName} has passed its interval.`,
-        assetId: p.assetId, actionUrl: "/maintenance/schedules",
+        assetId: p.assetId, actionUrl: "/maintenance?tab=preventive",
       });
     }
   }

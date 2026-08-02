@@ -4,9 +4,10 @@ import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus, Loader2, Trash2, Wrench, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { saveSchedule, deleteSchedule, seedPmSchedules, raiseWoFromSchedule, completeWorkOrder, addWoLine, deleteWoLine, addChecklistItem, toggleChecklistItem } from "@/app/(app)/maintenance/actions";
-import { saveTyre, deleteTyre, fitTyre, removeTyre, inspectTyre, retreadTyre, saveComponent, deleteComponent } from "@/app/(app)/tyres/actions";
+import { saveSchedule, deleteSchedule, seedPmSchedules, raiseWoFromSchedule, completeWorkOrder, addWoLine, deleteWoLine, addChecklistItem, toggleChecklistItem, submitPreOpChecklist } from "@/app/(app)/maintenance/actions";
+import { saveTyre, deleteTyre, fitTyre, removeTyre, inspectTyre, retreadTyre, saveComponent, deleteComponent, transferTyre, transferComponent } from "@/app/(app)/tyres/actions";
 import { TYRE_POSITIONS, COMPONENT_TYPES } from "@/lib/tyres";
+import { FAILURE_CODES, SERVICE_TIERS } from "@/lib/maintenance";
 
 type Opt = { id: string; label: string };
 
@@ -22,11 +23,11 @@ function Inp({ label, name, type = "text", defaultValue, required, step, placeho
   );
 }
 
-function Sel({ label, name, options, defaultValue, required, hint }: { label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; hint?: string }) {
+function Sel({ label, name, options, defaultValue, value, required, hint, onChange }: { label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; value?: string; required?: boolean; hint?: string; onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-slate-600">{label}{required && <span className="text-rose-500"> *</span>}</span>
-      <select name={name} defaultValue={defaultValue} required={required} className={inputCls}>
+      <select name={name} defaultValue={defaultValue} value={value} required={required} onChange={onChange} className={inputCls}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       {hint && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
@@ -73,10 +74,11 @@ function Trigger({ onClick, children, tone = "brand" }: { onClick: () => void; c
 
 /* =============================== M14 =============================== */
 
-export function ScheduleForm({ assets, classes, schedule }: { assets: Opt[]; classes: { value: string; label: string }[]; schedule?: { id: string; assetId: string | null; taskName: string; intervalKm: number; intervalHours: number; intervalDays: number; lastDoneMeter: number; lastDoneDate: Date | null; estimatedCost: number } }) {
+export function ScheduleForm({ assets, schedule }: { assets: Opt[]; classes?: { value: string; label: string }[]; schedule?: { id: string; assetId: string | null; taskName: string; intervalKm: number; intervalHours: number; intervalDays: number; lastDoneMeter: number; lastDoneDate: Date | null; estimatedCost: number } }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const tierOpts = Object.values(SERVICE_TIERS).map((t) => ({ value: t.tier, label: t.name }));
   return (
     <>
       <Trigger onClick={() => setOpen(true)} tone={schedule ? "ghost" : "brand"}>
@@ -86,6 +88,7 @@ export function ScheduleForm({ assets, classes, schedule }: { assets: Opt[]; cla
         <form action={(fd) => start(async () => { await saveSchedule(schedule?.id ?? null, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
           <Sel label="Machine" name="assetId" required defaultValue={schedule?.assetId ?? ""} options={assets.map((a) => ({ value: a.id, label: a.label }))} />
           <Inp label="Task Name" name="taskName" required defaultValue={schedule?.taskName} placeholder="Engine oil & filter change" />
+          <Sel label="Service Tier" name="serviceTier" options={[{ value: "", label: "— Select Tier —" }, ...tierOpts]} defaultValue="SERVICE_A" hint="Determines PM parts kit auto-population" />
           <Inp label="Interval (km)" name="intervalKm" type="number" step="1" defaultValue={schedule?.intervalKm ?? 0} hint="0 = not km-based" />
           <Inp label="Interval (engine-hours)" name="intervalHours" type="number" step="1" defaultValue={schedule?.intervalHours ?? 0} hint="0 = not hour-based" />
           <Inp label="Interval (days)" name="intervalDays" type="number" step="1" defaultValue={schedule?.intervalDays ?? 0} hint="0 = not calendar-based" />
@@ -120,7 +123,7 @@ export function RaiseWoButton({ scheduleId }: { scheduleId: string }) {
   return (
     <button onClick={() => start(async () => { await raiseWoFromSchedule(scheduleId); router.refresh(); })} disabled={pending}
       className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
-      {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wrench className="h-3.5 w-3.5" />} Raise WO
+      {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wrench className="h-3.5 w-3.5" />} Raise WO (with Parts Kit)
     </button>
   );
 }
@@ -129,6 +132,8 @@ export function CompleteWoForm({ wo }: { wo: { id: string; woNo: string; laborCo
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const failureOpts = [{ value: "", label: "— Select Failure Code (if breakdown) —" }, ...FAILURE_CODES.map((f) => ({ value: f.code, label: `${f.label} (${f.category})` }))];
+
   return (
     <>
       <button onClick={() => setOpen(true)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Complete</button>
@@ -139,6 +144,10 @@ export function CompleteWoForm({ wo }: { wo: { id: string; woNo: string; laborCo
           <Inp label="Downtime (hours)" name="downtimeHrs" type="number" step="0.1" defaultValue={wo.downtimeHrs} />
           <Inp label="Meter at Service" name="meterAtService" type="number" step="1" defaultValue={wo.meterAtService} hint="Blank uses the machine's current meter." />
           <Inp label="Technician" name="technician" placeholder="Mechanic name" />
+          <Sel label="Failure Reason Code" name="failureCode" options={failureOpts} hint="Categorizes the defect for Root Cause Analysis" />
+          <div className="sm:col-span-2">
+            <Inp label="Root Cause Analysis (RCA) Note" name="rcaNote" placeholder="e.g. Hose burst due to hydraulic surge valve failure" hint="Explain why the failure occurred to prevent repeat breakdowns" />
+          </div>
           <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Complete Job" /></div>
         </form>
       </Modal>
@@ -146,23 +155,132 @@ export function CompleteWoForm({ wo }: { wo: { id: string; woNo: string; laborCo
   );
 }
 
-export function WoLineForm({ workOrderId }: { workOrderId: string }) {
+export function PreOpChecklistForm({ assets }: { assets: Opt[] }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [resultMsg, setResultMsg] = useState<{ type: "success" | "warn"; text: string } | null>(null);
   const router = useRouter();
+
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="ghost">
+        📋 Daily Pre-Op Check
+      </Trigger>
+      <Modal open={open} onClose={() => { setOpen(false); setResultMsg(null); }} title="Daily Operator Pre-Op Safety Inspection" subtitle="Fast 5-point shift inspection. Any failed check automatically opens an urgent breakdown Work Order.">
+        <form action={(fd) => start(async () => {
+          const res = await submitPreOpChecklist(fd);
+          if (res.failedCount > 0) {
+            setResultMsg({ type: "warn", text: `⚠️ Inspection complete: ${res.failedCount} safety check(s) failed. Urgent Breakdown Work Order raised automatically!` });
+          } else {
+            setResultMsg({ type: "success", text: "✅ Pre-Op Inspection Passed! Machine cleared for operation." });
+          }
+          router.refresh();
+        })} className="space-y-4">
+          <Sel label="Select Machine / Asset *" name="assetId" required options={[{ value: "", label: "— Select Machine —" }, ...assets.map((a) => ({ value: a.id, label: a.label }))]} />
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">5-Point Safety Inspection Items</h4>
+            
+            <label className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
+              <span className="text-sm font-medium text-slate-800">1. Engine Oil & Fluid Levels OK</span>
+              <input type="checkbox" name="check_fluids" defaultChecked className="h-5 w-5 rounded border-slate-300 text-brand-600" />
+            </label>
+
+            <label className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
+              <span className="text-sm font-medium text-slate-800">2. Hydraulic Hoses & Cylinders (No Leaks)</span>
+              <input type="checkbox" name="check_hydraulics" defaultChecked className="h-5 w-5 rounded border-slate-300 text-brand-600" />
+            </label>
+
+            <label className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
+              <span className="text-sm font-medium text-slate-800">3. Fan Belts & Tension OK</span>
+              <input type="checkbox" name="check_belts" defaultChecked className="h-5 w-5 rounded border-slate-300 text-brand-600" />
+            </label>
+
+            <label className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
+              <span className="text-sm font-medium text-slate-800">4. Tyres / Tracks & Undercarriage Intact</span>
+              <input type="checkbox" name="check_undercarriage" defaultChecked className="h-5 w-5 rounded border-slate-300 text-brand-600" />
+            </label>
+
+            <label className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
+              <span className="text-sm font-medium text-slate-800">5. Brakes, Steering & Emergency Stop Responsive</span>
+              <input type="checkbox" name="check_brakes" defaultChecked className="h-5 w-5 rounded border-slate-300 text-brand-600" />
+            </label>
+          </div>
+
+          {resultMsg && (
+            <div className={cn("p-3 rounded-lg text-xs font-semibold", resultMsg.type === "warn" ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-emerald-50 text-emerald-800 border border-emerald-200")}>
+              {resultMsg.text}
+            </div>
+          )}
+
+          <SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Submit Inspection Log" />
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function WoLineForm({
+  workOrderId,
+  inventoryItems = [],
+  warehouses = []
+}: {
+  workOrderId: string;
+  inventoryItems?: { id: string; label: string; partNo: string; averageCost: number }[];
+  warehouses?: { id: string; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [kind, setKind] = useState("PART");
+  const [selectedItemId, setSelectedItemId] = useState("");
+  const router = useRouter();
+
+  const selectedItem = inventoryItems.find((i) => i.id === selectedItemId);
+
   return (
     <>
       <button onClick={() => setOpen(true)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
         <Plus className="mr-1 inline h-3.5 w-3.5" />Line
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Add Labour or Part" subtitle="Work-order totals are recalculated from these lines.">
-        <form action={(fd) => start(async () => { await addWoLine(workOrderId, fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
-          <Sel label="Kind" name="kind" required options={[{ value: "PART", label: "Part" }, { value: "LABOUR", label: "Labour" }, { value: "OUTSIDE", label: "Outside work" }]} />
-          <Inp label="Description" name="description" required placeholder="Engine oil 15W-40" />
-          <Inp label="Part No." name="partNo" />
+        <form action={(fd) => start(async () => {
+          if (selectedItem) {
+            fd.set("partNo", selectedItem.partNo);
+          }
+          await addWoLine(workOrderId, fd);
+          setOpen(false);
+          router.refresh();
+        })} className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">Kind *</span>
+            <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)} required className={inputCls}>
+              <option value="PART">Part</option>
+              <option value="LABOUR">Labour</option>
+              <option value="OUTSIDE">Outside work</option>
+            </select>
+          </label>
+
+          {kind === "PART" && (
+            <>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-600">Inventory SKU</span>
+                <select name="inventoryItemId" value={selectedItemId} onChange={(e) => setSelectedItemId(e.target.value)} className={inputCls}>
+                  <option value="">— Uncataloged / Outside Part —</option>
+                  {inventoryItems.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+                </select>
+              </label>
+
+              {selectedItemId && (
+                <Sel label="Source Warehouse" name="warehouseId" required options={[{ value: "", label: "— Select warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+              )}
+            </>
+          )}
+
+          <Inp label="Description" name="description" required defaultValue={selectedItem ? selectedItem.label.split(" — ")[1] : ""} placeholder="Engine oil 15W-40" />
+          <Inp label="Part No." name="partNo" defaultValue={selectedItem ? selectedItem.partNo : ""} hint={selectedItem ? "SKU part number is prefilled" : undefined} />
           <Inp label="Vendor" name="vendor" />
           <Inp label="Qty" name="qty" type="number" step="0.01" defaultValue={1} required />
-          <Inp label="Rate ₹" name="rate" type="number" step="0.01" required />
+          <Inp label="Rate ₹" name="rate" type="number" step="0.01" defaultValue={selectedItem ? selectedItem.averageCost : 0} hint={selectedItem ? `Average cost: ₹${selectedItem.averageCost}` : "Enter unit rate"} required />
           <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Add Line" /></div>
         </form>
       </Modal>
@@ -200,9 +318,10 @@ export function ChecklistForm({ workOrderId }: { workOrderId: string }) {
 
 /* =============================== M17 =============================== */
 
-export function TyreForm({ tyre }: { tyre?: { id: string; serialNo: string; make: string; pattern: string | null; size: string; cost: number; treadNewMm: number; currentTreadMm: number; expectedLifeKm: number; purchaseDate: Date | null } }) {
+export function TyreForm({ tyre, warehouses = [] }: { tyre?: { id: string; serialNo: string; make: string; pattern: string | null; size: string; cost: number; treadNewMm: number; currentTreadMm: number; expectedLifeKm: number; purchaseDate: Date | null; status?: string; warehouseId?: string | null }; warehouses?: Opt[] }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [status, setStatus] = useState(tyre?.status ?? "IN_STOCK");
   const router = useRouter();
   return (
     <>
@@ -220,6 +339,28 @@ export function TyreForm({ tyre }: { tyre?: { id: string; serialNo: string; make
           <Inp label="New Tread (mm)" name="treadNewMm" type="number" step="0.1" defaultValue={tyre?.treadNewMm ?? 20} />
           <Inp label="Current Tread (mm)" name="currentTreadMm" type="number" step="0.1" defaultValue={tyre?.currentTreadMm ?? 20} />
           <Inp label="Expected Life (km)" name="expectedLifeKm" type="number" step="100" defaultValue={tyre?.expectedLifeKm ?? 60000} />
+          
+          {tyre ? (
+            tyre.status === "IN_USE" ? (
+              <div className="sm:col-span-2 text-xs font-semibold text-slate-500 bg-slate-50 p-2.5 rounded border">
+                Status: In Use (Tyre is currently fitted to a machine)
+                <input type="hidden" name="status" value="IN_USE" />
+              </div>
+            ) : (
+              <Sel label="Status" name="status" required value={status} onChange={(e) => setStatus(e.target.value)} options={[
+                { value: "IN_STOCK", label: "In Stock" },
+                { value: "REMOVED", label: "Removed / Standby" },
+                { value: "SCRAPPED", label: "Scrapped" }
+              ]} />
+            )
+          ) : (
+            <input type="hidden" name="status" value="IN_STOCK" />
+          )}
+
+          {status !== "IN_USE" && status !== "SCRAPPED" && (
+            <Sel label="Store / Warehouse" name="warehouseId" required={status === "IN_STOCK"} defaultValue={tyre?.warehouseId ?? ""} options={[{ value: "", label: "— Select Warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+          )}
+
           <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label={tyre ? "Save Tyre" : "Add Tyre"} /></div>
         </form>
       </Modal>
@@ -227,7 +368,7 @@ export function TyreForm({ tyre }: { tyre?: { id: string; serialNo: string; make
   );
 }
 
-export function TyreActionForm({ kind, tyres, assets }: { kind: "FIT" | "REMOVE" | "INSPECT" | "RETREAD"; tyres: Opt[]; assets: Opt[] }) {
+export function TyreActionForm({ kind, tyres, assets, warehouses = [] }: { kind: "FIT" | "REMOVE" | "INSPECT" | "RETREAD" | "TRANSFER"; tyres: Opt[]; assets: Opt[]; warehouses?: Opt[] }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -237,6 +378,7 @@ export function TyreActionForm({ kind, tyres, assets }: { kind: "FIT" | "REMOVE"
     REMOVE: { title: "Remove Tyre", sub: "Banks the kilometres this fitment delivered.", label: "Remove", fn: removeTyre },
     INSPECT: { title: "Inspect Tyre", sub: "Log a tread reading. Tread that rises without a retread is flagged.", label: "Save Reading", fn: inspectTyre },
     RETREAD: { title: "Retread Tyre", sub: "Returns the casing to stock with fresh tread.", label: "Retread", fn: retreadTyre },
+    TRANSFER: { title: "Transfer Tyre", sub: "Transfer a tyre from one store/warehouse to another.", label: "Transfer", fn: transferTyre },
   }[kind];
 
   return (
@@ -245,22 +387,30 @@ export function TyreActionForm({ kind, tyres, assets }: { kind: "FIT" | "REMOVE"
       <Modal open={open} onClose={() => setOpen(false)} title={meta.title} subtitle={meta.sub}>
         <form action={(fd) => start(async () => { await meta.fn(fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
           <Sel label="Tyre" name="tyreId" required options={tyres.map((t) => ({ value: t.id, label: t.label }))} />
-          <Inp label="Date" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
+          {kind !== "TRANSFER" && <Inp label="Date" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />}
           {kind === "FIT" && <Sel label="Machine" name="assetId" required options={assets.map((a) => ({ value: a.id, label: a.label }))} />}
           {kind === "FIT" && <Sel label="Position" name="position" options={TYRE_POSITIONS.map((p) => ({ value: p, label: p }))} />}
-          {kind !== "RETREAD" && <Inp label="Meter Reading" name="meterValue" type="number" step="1" hint="Blank uses the machine's current meter." />}
-          <Inp label="Tread (mm)" name="treadMm" type="number" step="0.1" required={kind === "INSPECT"} />
+          {kind !== "RETREAD" && kind !== "TRANSFER" && <Inp label="Meter Reading" name="meterValue" type="number" step="1" hint="Blank uses the machine's current meter." />}
+          {kind !== "TRANSFER" && <Inp label="Tread (mm)" name="treadMm" type="number" step="0.1" required={kind === "INSPECT"} />}
           {kind === "REMOVE" && (
             <Sel label="Reason" name="reason" required options={[
               { value: "WEAR", label: "Normal wear" }, { value: "PUNCTURE", label: "Puncture" }, { value: "BURST", label: "Burst — scrap" },
               { value: "CUT", label: "Cut — scrap" }, { value: "ROTATION", label: "Rotation" }, { value: "THEFT", label: "Missing / theft" },
             ]} />
           )}
+          {kind === "REMOVE" && (
+            <Sel label="Store / Warehouse (if not scrapped)" name="warehouseId" options={[{ value: "", label: "— Select Warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+          )}
           {kind === "RETREAD" && <Inp label="Retread Cost ₹" name="cost" type="number" step="0.01" />}
-          <label className="block sm:col-span-2">
-            <span className="mb-1 block text-xs font-medium text-slate-600">Note</span>
-            <input name="note" className={inputCls} />
-          </label>
+          {(kind === "TRANSFER" || kind === "RETREAD") && (
+            <Sel label="Store / Warehouse" name="warehouseId" required options={[{ value: "", label: "— Select Warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+          )}
+          {kind !== "TRANSFER" && (
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Note</span>
+              <input name="note" className={inputCls} />
+            </label>
+          )}
           <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label={meta.label} /></div>
         </form>
       </Modal>
@@ -268,9 +418,10 @@ export function TyreActionForm({ kind, tyres, assets }: { kind: "FIT" | "REMOVE"
   );
 }
 
-export function ComponentForm({ assets, component }: { assets: Opt[]; component?: { id: string; serialNo: string; type: string; make: string | null; assetId: string | null; status: string; cost: number; expectedLifeHours: number; hoursUsed: number; fittedMeter: number; fittedDate: Date | null } }) {
+export function ComponentForm({ assets, component, warehouses = [] }: { assets: Opt[]; component?: { id: string; serialNo: string; type: string; make: string | null; assetId: string | null; status: string; cost: number; expectedLifeHours: number; hoursUsed: number; fittedMeter: number; fittedDate: Date | null; warehouseId?: string | null }; warehouses?: Opt[] }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [status, setStatus] = useState(component?.status ?? "IN_STOCK");
   const router = useRouter();
   return (
     <>
@@ -282,17 +433,47 @@ export function ComponentForm({ assets, component }: { assets: Opt[]; component?
           <Inp label="Serial No." name="serialNo" required defaultValue={component?.serialNo} />
           <Sel label="Type" name="type" required defaultValue={component?.type} options={COMPONENT_TYPES.map((t) => ({ value: t, label: t.charAt(0) + t.slice(1).toLowerCase() }))} />
           <Inp label="Make" name="make" defaultValue={component?.make ?? ""} />
-          <Sel label="Fitted To" name="assetId" defaultValue={component?.assetId ?? ""} options={[{ value: "", label: "— In stock —" }, ...assets.map((a) => ({ value: a.id, label: a.label }))]} />
-          <Sel label="Status" name="status" required defaultValue={component?.status ?? "IN_STOCK"} options={[
+          <Sel label="Status" name="status" required value={status} onChange={(e) => {
+            setStatus(e.target.value);
+          }} options={[
             { value: "IN_STOCK", label: "In stock" }, { value: "IN_USE", label: "In use" }, { value: "REMOVED", label: "Removed" },
             { value: "REBUILT", label: "Rebuilt" }, { value: "SCRAPPED", label: "Scrapped" },
           ]} />
+          
+          {status === "IN_USE" ? (
+            <>
+              <Sel label="Fitted To" name="assetId" required defaultValue={component?.assetId ?? ""} options={assets.map((a) => ({ value: a.id, label: a.label }))} />
+              <Inp label="Fitted at Meter" name="fittedMeter" type="number" step="1" defaultValue={component?.fittedMeter ?? 0} />
+              <Inp label="Fitted Date" name="fittedDate" type="date" defaultValue={component?.fittedDate ? new Date(component.fittedDate).toISOString().slice(0, 10) : ""} />
+            </>
+          ) : (
+            status !== "SCRAPPED" && (
+              <Sel label="Store / Warehouse" name="warehouseId" required={status === "IN_STOCK"} defaultValue={component?.warehouseId ?? ""} options={[{ value: "", label: "— Select Warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+            )
+          )}
+          
           <Inp label="Cost ₹" name="cost" type="number" step="0.01" defaultValue={component?.cost ?? 0} />
           <Inp label="Expected Life (hours)" name="expectedLifeHours" type="number" step="100" defaultValue={component?.expectedLifeHours ?? 8000} />
           <Inp label="Hours Already Used" name="hoursUsed" type="number" step="1" defaultValue={component?.hoursUsed ?? 0} />
-          <Inp label="Fitted at Meter" name="fittedMeter" type="number" step="1" defaultValue={component?.fittedMeter ?? 0} />
-          <Inp label="Fitted Date" name="fittedDate" type="date" defaultValue={component?.fittedDate ? new Date(component.fittedDate).toISOString().slice(0, 10) : ""} />
           <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label={component ? "Save" : "Add Component"} /></div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+export function ComponentActionForm({ components, warehouses }: { components: Opt[]; warehouses: Opt[] }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <>
+      <Trigger onClick={() => setOpen(true)} tone="ghost"><Plus className="h-4 w-4" /> Transfer Component</Trigger>
+      <Modal open={open} onClose={() => setOpen(false)} title="Transfer Component" subtitle="Transfer a major component to another store/warehouse.">
+        <form action={(fd) => start(async () => { await transferComponent(fd); setOpen(false); router.refresh(); })} className="grid gap-4 sm:grid-cols-2">
+          <Sel label="Component" name="componentId" required options={components.map((c) => ({ value: c.id, label: c.label }))} />
+          <Sel label="Destination Warehouse" name="warehouseId" required options={[{ value: "", label: "— Select Warehouse —" }, ...warehouses.map((w) => ({ value: w.id, label: w.label }))]} />
+          <div className="sm:col-span-2"><SubmitBar pending={pending} onCancel={() => setOpen(false)} label="Transfer" /></div>
         </form>
       </Modal>
     </>

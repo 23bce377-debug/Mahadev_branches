@@ -73,15 +73,24 @@ export async function seedPmSchedules() {
   return { ok: true as const, created };
 }
 
-/** Raise a work order straight from a due schedule. */
+import { PM_PARTS_KITS } from "@/lib/maintenance";
+
+/** Raise a work order straight from a due schedule, auto-populating parts kit lines. */
 export async function raiseWoFromSchedule(scheduleId: string) {
   const sch = await db.maintenanceSchedule.findUnique({ where: { id: scheduleId }, include: { asset: true } });
   if (!sch || !sch.assetId || !sch.asset) throw new Error("Schedule has no asset");
 
   const count = await db.workOrder.count();
+  const woNo = `WO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+  
+  // Check if a pre-defined spare parts kit exists for this PM task name
+  const kitItems = PM_PARTS_KITS[sch.taskName] || [];
+  const initialPartsCost = kitItems.filter((k) => k.kind !== "LABOUR").reduce((sum, k) => sum + k.qty * k.rate, 0);
+  const initialLaborCost = kitItems.filter((k) => k.kind === "LABOUR").reduce((sum, k) => sum + k.qty * k.rate, 0);
+
   const wo = await db.workOrder.create({
     data: {
-      woNo: `WO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`,
+      woNo,
       assetId: sch.assetId,
       projectId: sch.asset.projectId,
       type: "PM",
@@ -90,16 +99,26 @@ export async function raiseWoFromSchedule(scheduleId: string) {
       description: sch.taskName,
       scheduleId: sch.id,
       meterAtService: sch.asset.meterValue,
-      partsCost: 0,
-      laborCost: 0,
-      totalCost: 0,
+      partsCost: initialPartsCost,
+      laborCost: initialLaborCost,
+      totalCost: initialPartsCost + initialLaborCost,
+      lines: kitItems.length > 0 ? {
+        create: kitItems.map((item) => ({
+          kind: item.kind,
+          description: item.description,
+          partNo: item.partNo,
+          qty: item.qty,
+          rate: item.rate,
+          amount: item.qty * item.rate,
+        })),
+      } : undefined,
     },
   });
   refresh();
   return wo.id;
 }
 
-/** Close a PM work order and roll its schedule forward. */
+/** Close a PM or Breakdown work order and roll its schedule forward if applicable. */
 export async function completeWorkOrder(id: string, fd: FormData) {
   const session = await getSession();
   const wo = await db.workOrder.findUnique({ where: { id }, include: { asset: true } });
@@ -108,11 +127,22 @@ export async function completeWorkOrder(id: string, fd: FormData) {
   const laborCost = n(fd, "laborCost");
   const partsCost = n(fd, "partsCost");
   const meter = n(fd, "meterAtService") || wo.asset.meterValue;
+  const failureCode = s(fd, "failureCode");
+  const rcaNote = s(fd, "rcaNote");
+
+  let updatedDescription = wo.description;
+  if (failureCode || rcaNote) {
+    const rcaString = ` [Failure: ${failureCode || "General"}]${rcaNote ? ` RCA: ${rcaNote}` : ""}`;
+    if (!updatedDescription.includes("[Failure:")) {
+      updatedDescription += rcaString;
+    }
+  }
 
   await db.workOrder.update({
     where: { id },
     data: {
       status: "Completed",
+      description: updatedDescription,
       laborCost,
       partsCost,
       totalCost: laborCost + partsCost,
@@ -131,6 +161,60 @@ export async function completeWorkOrder(id: string, fd: FormData) {
   }
   await db.asset.update({ where: { id: wo.assetId }, data: { lastServiceDate: new Date() } });
   refresh();
+}
+
+/** Submit a daily operator pre-operational inspection checklist. */
+export async function submitPreOpChecklist(fd: FormData) {
+  const assetId = s(fd, "assetId");
+  if (!assetId) throw new Error("Asset selection is required for Pre-Op Inspection");
+
+  const asset = await db.asset.findUnique({ where: { id: assetId } });
+  if (!asset) throw new Error("Asset not found");
+
+  const checks = [
+    { name: "Fluid Levels (Oil/Coolant)", pass: b(fd, "check_fluids") },
+    { name: "Hydraulic System & Leaks", pass: b(fd, "check_hydraulics") },
+    { name: "Belts & Tension", pass: b(fd, "check_belts") },
+    { name: "Tyres / Tracks & Undercarriage", pass: b(fd, "check_undercarriage") },
+    { name: "Brakes & Emergency Controls", pass: b(fd, "check_brakes") },
+  ];
+
+  const failedChecks = checks.filter((c) => !c.pass);
+
+  if (failedChecks.length > 0) {
+    // Automatically raise an urgent Breakdown Work Order for failed safety checks
+    const count = await db.workOrder.count();
+    const woNo = `WO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+    const issueSummary = failedChecks.map((f) => f.name).join(", ");
+
+    await db.workOrder.create({
+      data: {
+        woNo,
+        assetId: asset.id,
+        projectId: asset.projectId,
+        type: "BREAKDOWN",
+        priority: "High",
+        status: "Open",
+        description: `Pre-Op Inspection Failed: ${issueSummary}`,
+        meterAtService: asset.meterValue,
+      },
+    });
+
+    // Create a critical alert
+    await db.alert.create({
+      data: {
+        category: "Maintenance",
+        severity: "Critical",
+        title: `Pre-Op Inspection Failed — ${asset.code}`,
+        message: `Machine ${asset.code} (${asset.name}) failed daily pre-op check for: ${issueSummary}`,
+        assetId: asset.id,
+        status: "Open",
+      },
+    });
+  }
+
+  refresh();
+  return { ok: true, failedCount: failedChecks.length };
 }
 
 /* ------------------------------ lines & checklist ------------------------------ */

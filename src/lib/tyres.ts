@@ -56,7 +56,7 @@ export function tyreHealth(t: TyreLite, currentAssetMeter: number | null): TyreH
   const wearPct = Math.min(100, Math.max(0, ((usableNew - treadRemainingMm) / usableNew) * 100));
 
   // km on this fitment, plus km carried from earlier fitments
-  const sinceFit = t.status === "IN_USE" && currentAssetMeter != null && t.fittedMeter > 0
+  const sinceFit = t.status === "IN_USE" && currentAssetMeter != null && t.fittedMeter != null
     ? Math.max(0, currentAssetMeter - t.fittedMeter)
     : 0;
   const kmRun = t.totalKm + sinceFit;
@@ -165,9 +165,10 @@ export type ComponentHealth = {
 };
 
 export function componentHealth(c: ComponentLite, currentAssetMeter: number | null): ComponentHealth {
-  const sinceFit = c.status === "IN_USE" && currentAssetMeter != null && c.fittedMeter > 0
-    ? Math.max(0, currentAssetMeter - c.fittedMeter)
-    : 0;
+  const sinceFit =
+    c.status === "IN_USE" && currentAssetMeter != null && c.fittedMeter != null
+      ? Math.max(0, currentAssetMeter - c.fittedMeter)
+      : 0;
   const hoursRun = c.hoursUsed + sinceFit;
   const lifeUsedPct = c.expectedLifeHours > 0 ? (hoursRun / c.expectedLifeHours) * 100 : 0;
 
