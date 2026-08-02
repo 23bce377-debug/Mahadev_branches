@@ -68,13 +68,75 @@ export function DriverCheckInWizard() {
     return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Restore active shift from localStorage on mount (QA-01 persistence fix)
+  useEffect(() => {
+    try {
+      const savedSession = localStorage.getItem("mahadev_active_shift");
+      if (savedSession) {
+        const parsed = JSON.parse(savedSession);
+        if (parsed.startTime && parsed.driverId) {
+          const start = new Date(parsed.startTime);
+          setShiftStartTime(start);
+          setElapsedSeconds(Math.floor((new Date().getTime() - start.getTime()) / 1000));
+          const drv = mockData.drivers.find((d) => d.id === parsed.driverId);
+          const veh = mockData.vehicles.find((v) => v.id === parsed.vehicleId);
+          if (drv) setSelectedDriver(drv);
+          if (veh) setSelectedVehicle(veh);
+          setStep("RUNNING");
+        }
+      }
+    } catch {
+      // Ignore parse errors
+    }
+  }, []);
+
+  const handleGpsVerification = () => {
+    if (typeof window !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGpsCoordinates({ lat: Number(pos.coords.latitude.toFixed(4)), lng: Number(pos.coords.longitude.toFixed(4)) });
+          setGpsVerified(true);
+        },
+        () => setGpsVerified(true),
+        { timeout: 5000 }
+      );
+    } else {
+      setGpsVerified(true);
+    }
+  };
+
   const handleStartShift = () => {
-    setShiftStartTime(new Date());
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    const now = new Date();
+    setShiftStartTime(now);
     setElapsedSeconds(0);
     setStep("RUNNING");
+
+    try {
+      localStorage.setItem(
+        "mahadev_active_shift",
+        JSON.stringify({
+          driverId: selectedDriver.id,
+          vehicleId: selectedVehicle.id,
+          startTime: now.toISOString(),
+        })
+      );
+    } catch {
+      // Ignore quota error
+    }
+
+    setTimeout(() => setIsSubmitting(false), 500);
   };
 
   const handleEndShift = () => {
+    try {
+      localStorage.removeItem("mahadev_active_shift");
+    } catch {
+      // Ignore
+    }
     setStep("SUMMARY");
   };
 
@@ -284,7 +346,7 @@ export function DriverCheckInWizard() {
 
             {!gpsVerified ? (
               <button
-                onClick={() => setGpsVerified(true)}
+                onClick={handleGpsVerification}
                 className="w-full py-3 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 shadow-md flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="h-5 w-5" /> Verify Location On Site

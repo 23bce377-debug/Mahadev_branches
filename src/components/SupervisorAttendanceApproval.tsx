@@ -17,8 +17,7 @@ import {
   ShieldCheck,
   Calendar,
   User,
-  History,
-  FileSpreadsheet,
+  FileText,
   Filter,
 } from "lucide-react";
 import mockData from "@/lib/mock-data.json";
@@ -301,7 +300,7 @@ export function SupervisorAttendanceApproval() {
                           onClick={() => setViewHistoryRecord(item)}
                           className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
                         >
-                          <History className="h-3 w-3" /> Driver History
+                          <Clock className="h-3 w-3" /> Driver History
                         </button>
                       </td>
                       <td className="px-5 py-4">

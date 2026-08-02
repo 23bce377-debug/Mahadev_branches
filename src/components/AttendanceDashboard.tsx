@@ -136,9 +136,9 @@ export function AttendanceDashboard() {
     return { present: present || 38, absent: absent || 4, late: late || 3, leave: leave || 2, running: running || 18 };
   }, [data]);
 
-  // Filtered records
-  const filteredRecords = useMemo(() => {
-    return data.filter((r) => {
+  // Filtered & Paginated records
+  const { filteredRecords, paginatedRecords, totalPages } = useMemo(() => {
+    const filtered = data.filter((r) => {
       const matchSearch =
         r.driverName.toLowerCase().includes(search.toLowerCase()) ||
         r.driverEmpCode.toLowerCase().includes(search.toLowerCase()) ||
@@ -151,14 +151,13 @@ export function AttendanceDashboard() {
 
       return matchSearch && matchDate && matchStatus;
     });
-  }, [data, search, selectedDate, selectedStatus]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredRecords.length / pageSize) || 1;
-  const paginatedRecords = useMemo(() => {
+    const pages = Math.ceil(filtered.length / pageSize) || 1;
     const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage]);
+    const paginated = filtered.slice(start, start + pageSize);
+
+    return { filteredRecords: filtered, paginatedRecords: paginated, totalPages: pages };
+  }, [data, search, selectedDate, selectedStatus, currentPage, pageSize]);
 
   // CSV Export handler
   const handleExportCSV = () => {

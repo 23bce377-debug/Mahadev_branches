@@ -38,29 +38,59 @@ export function ProductionEntryForm() {
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const reader = new FileReader();
-      reader.onload = (upload) => {
-        setImagePreview(upload.target?.result as string);
-      };
-      reader.readAsDataURL(e.target.files[0]);
+      const file = e.target.files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        setErrors((prev) => ({ ...prev, image: "Image size must be under 5MB." }));
+        return;
+      }
+      const previewUrl = URL.createObjectURL(file);
+      setImagePreview(previewUrl);
+      setErrors((prev) => ({ ...prev, image: "" }));
     }
   };
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const newErrors: Record<string, string> = {};
 
-    if (!quantity || Number(quantity) <= 0) newErrors.quantity = "Please enter valid output quantity.";
-    if (!hours || Number(hours) <= 0) newErrors.hours = "Working hours must be greater than 0.";
-    if (!fuelUsed || Number(fuelUsed) < 0) newErrors.fuelUsed = "Fuel used cannot be negative.";
+    const qty = Number(quantity);
+    const hrs = Number(hours);
+    const fuel = Number(fuelUsed);
+
+    if (!quantity || isNaN(qty) || qty <= 0) {
+      newErrors.quantity = "Please enter a valid output quantity greater than 0.";
+    } else if (qty > 100000) {
+      newErrors.quantity = "Quantity exceeds maximum single-day threshold (100,000).";
+    }
+
+    if (!hours || isNaN(hrs) || hrs <= 0) {
+      newErrors.hours = "Working hours must be greater than 0.";
+    } else if (hrs > 24) {
+      newErrors.hours = "Daily working hours cannot exceed 24 hours.";
+    }
+
+    if (fuelUsed !== "" && (isNaN(fuel) || fuel < 0)) {
+      newErrors.fuelUsed = "Fuel used cannot be negative.";
+    } else if (fuel > 1000) {
+      newErrors.fuelUsed = "Fuel consumption exceeds maximum single-day tank threshold (1,000 L).";
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
+    setIsSubmitting(true);
     setErrors({});
-    setSubmitted(true);
+    
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setSubmitted(true);
+    }, 400);
   };
 
   return (
