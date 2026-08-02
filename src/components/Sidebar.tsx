@@ -75,8 +75,9 @@ const NAV = [
       { href: "/tyres", label: "Tyres & Components", icon: CircleDot },
       { href: "/drivers", label: "Drivers & Operators", icon: Users },
       { href: "/drivers/safety", label: "Safety & Competency", icon: IdCard },
-      { href: "/master/people", label: "Personnel Master", icon: UserCheck },
-      { href: "/compliance", label: "Compliance", icon: ShieldCheck },
+      { href: "/documents", label: "Documents Master", icon: FileCheck2 },
+      
+      
       { href: "/compliance/audit", label: "Compliance Audit", icon: FileWarning },
       { href: "/notifications", label: "Service Reminders", icon: BellRing },
     ],
