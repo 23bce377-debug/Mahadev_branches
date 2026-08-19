@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { X, Gauge, MapPin, Fuel, Wrench, ShieldCheck, Loader2, ExternalLink, User, Activity } from "lucide-react";
+import { X, Gauge, Fuel, Wrench, ShieldCheck, Loader2, ExternalLink, Activity } from "lucide-react";
 import { inr, num, fmtDate, timeAgo, ASSET_CLASS_LABEL, STATUS_COLOR, healthColor } from "@/lib/utils";
 
 type Detail = {

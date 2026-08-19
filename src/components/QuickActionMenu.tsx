@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Plus,
   Fuel,
@@ -13,7 +12,6 @@ import {
   Sparkles,
   X,
   ChevronRight,
-  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +47,9 @@ const QUICK_ACTIONS: QuickActionItem[] = [
   {
     id: "weighbridge",
     title: "Weighbridge Ticket",
-    subtitle: "Log gross / tare material entry",
+    subtitle: "Log gross / tare material weight",
     icon: Scale,
-    href: "/weighbridge",
+    href: "/sites/materials",
     color: "bg-brand-600 text-white shadow-brand-600/25",
     badge: "Active",
   },
@@ -67,7 +65,7 @@ const QUICK_ACTIONS: QuickActionItem[] = [
   {
     id: "asset",
     title: "Add Vehicle / Machine",
-    subtitle: "Register truck, tipper or plant",
+    subtitle: "Register truck, tipper or equipment",
     icon: Truck,
     href: "/fleet",
     color: "bg-indigo-600 text-white shadow-indigo-600/25",
@@ -76,7 +74,6 @@ const QUICK_ACTIONS: QuickActionItem[] = [
 
 export function QuickActionMenu({ isDriver = false }: { isDriver?: boolean }) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close on Escape or outside click
@@ -103,20 +100,18 @@ export function QuickActionMenu({ isDriver = false }: { isDriver?: boolean }) {
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* Desktop Header Trigger */}
+      {/* Desktop / Tablet Trigger Button */}
       <button
-        onClick={() => setOpen((prev) => !prev)}
-        className="group hidden items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-brand-500/25 transition-all hover:from-brand-700 hover:to-brand-600 hover:shadow-lg sm:flex active:scale-95"
-        aria-label="Quick Actions"
-        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="hidden min-h-[44px] items-center gap-2 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-brand-500/20 transition-all hover:bg-brand-600 active:scale-95 sm:inline-flex"
       >
         <Plus className={cn("h-4 w-4 transition-transform duration-200", open && "rotate-45")} />
-        <span>+ Quick Action</span>
+        <span>Quick Action</span>
       </button>
 
-      {/* Mobile Floating Action Button (FAB) */}
+      {/* Floating Action Button (FAB) for Mobile View */}
       <button
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => setOpen(!open)}
         className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-xl shadow-brand-600/40 ring-4 ring-white transition-transform duration-200 hover:scale-105 active:scale-90 sm:hidden"
         aria-label="Quick Actions"
       >
@@ -172,16 +167,16 @@ export function QuickActionMenu({ isDriver = false }: { isDriver?: boolean }) {
                       </div>
                       <div className="text-left">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold text-ink-900 group-hover:text-brand-700">
+                          <p className="text-sm font-bold text-ink-900 group-hover:text-brand-700">
                             {action.title}
                           </p>
                           {action.badge && (
-                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                               {action.badge}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-400">{action.subtitle}</p>
+                        <p className="text-xs text-slate-500">{action.subtitle}</p>
                       </div>
                     </div>
                     <ChevronRight className="h-4 w-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-600" />

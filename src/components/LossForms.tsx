@@ -3,7 +3,6 @@
 import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus, Loader2, RadarIcon, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { runScan, seedRules, updateRule, createCase, updateCase, addNote, addEvidence, addRecovery, deleteCase } from "@/app/(app)/loss-prevention/actions";
 
 type Opt = { id: string; label: string };

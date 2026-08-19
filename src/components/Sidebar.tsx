@@ -72,7 +72,7 @@ export function Sidebar({
             {item.label}
             {/* The hint is what the module answers, in the words a supervisor
                 would use. It is the difference between "Fleet" meaning nothing
-                and meaning "gaadi kahan hai". */}
+                and meaning "where is the vehicle". */}
             <span className={cn("block text-[10px] font-normal", active ? "text-white/70" : "text-slate-500")}>
               {item.hint}
             </span>

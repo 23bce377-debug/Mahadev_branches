@@ -55,7 +55,7 @@ export default async function FuelChecksPage() {
         <StatCard label="Awaiting Review" value={num(pending.length)} sub="held, not in the ledger" accent={pending.length ? "amber" : "emerald"} icon={<TriangleAlert className="h-5 w-5" />} />
         <StatCard label="Auto-Accepted" value={num(auto.length)} sub={`${AUTO_VERIFY_CONFIDENCE * 100}%+ clear reading`} accent="emerald" icon={<CheckCircle2 className="h-5 w-5" />} />
         <StatCard label="Corrected by Staff" value={num(corrected.length)} sub="model was wrong" accent="brand" icon={<Gauge className="h-5 w-5" />} />
-        <StatCard label="Photo Reading Accuracy" value={accuracy != null ? `${accuracy.toFixed(0)}%` : "—"} sub={accuracy != null ? `of ${humanChecked.length} checked by staff` : "koi review nahi hua abhi"} accent="violet" icon={<Camera className="h-5 w-5" />} />
+        <StatCard label="Photo Reading Accuracy" value={accuracy != null ? `${accuracy.toFixed(0)}%` : "—"} sub={accuracy != null ? `of ${humanChecked.length} checked by staff` : "no reviews completed yet"} accent="violet" icon={<Camera className="h-5 w-5" />} />
       </div>
 
       <Card className="border-brand-200">

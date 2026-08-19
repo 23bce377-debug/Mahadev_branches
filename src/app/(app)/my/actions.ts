@@ -52,7 +52,7 @@ export async function reportProblem(fd: FormData) {
   const blocking = stopped || chosen.blocking;
   const description = [
     chosen.label,
-    stopped ? "Vehicle chal nahi rahi." : null,
+    stopped ? "Vehicle is not running / breakdown." : null,
     note || null,
     driver ? `Reported by ${driver.name}${driver.phone ? ` (${driver.phone})` : ""} from the driver app.` : null,
   ]

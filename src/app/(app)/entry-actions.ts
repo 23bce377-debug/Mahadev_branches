@@ -55,15 +55,27 @@ export async function saveAsset(id: string | null, fd: FormData) {
 }
 
 export async function deleteAsset(id: string) {
-  await db.$transaction([
-    db.fuelTransaction.deleteMany({ where: { assetId: id } }),
-    db.trip.deleteMany({ where: { assetId: id } }),
-    db.workOrder.deleteMany({ where: { assetId: id } }),
-    db.complianceDoc.deleteMany({ where: { assetId: id } }),
-    db.alert.deleteMany({ where: { assetId: id } }),
-    db.costTransaction.deleteMany({ where: { assetId: id } }),
-    db.asset.delete({ where: { id } }),
-  ]);
+  await db.$transaction(async (tx) => {
+    // 1. Unlink non-cascading optional relations
+    await tx.fraudCase.updateMany({ where: { assetId: id }, data: { assetId: null } });
+    await tx.violation.updateMany({ where: { assetId: id }, data: { assetId: null } });
+    await tx.weighbridgeTicket.updateMany({ where: { assetId: id }, data: { assetId: null } });
+    await tx.unifiedAnomaly.updateMany({ where: { assetId: id }, data: { assetId: null } });
+    await tx.tyre.updateMany({ where: { assetId: id }, data: { assetId: null, position: null, status: "IN_STOCK" } });
+    await tx.majorComponent.updateMany({ where: { assetId: id }, data: { assetId: null, status: "IN_STOCK" } });
+    await tx.featureStoreRecord.deleteMany({ where: { entityType: "ASSET", entityId: id } });
+
+    // 2. Clean up child logs & transactions
+    await tx.fuelTransaction.deleteMany({ where: { assetId: id } });
+    await tx.trip.deleteMany({ where: { assetId: id } });
+    await tx.workOrder.deleteMany({ where: { assetId: id } });
+    await tx.complianceDoc.deleteMany({ where: { assetId: id } });
+    await tx.alert.deleteMany({ where: { assetId: id } });
+    await tx.costTransaction.deleteMany({ where: { assetId: id } });
+
+    // 3. Delete the asset (cascades telemetry, sessions, fuel levels, lifecycle, pmSchedules, hireContracts)
+    await tx.asset.delete({ where: { id } });
+  });
   revalidatePath("/fleet");
 }
 
@@ -147,11 +159,22 @@ export async function saveDriver(id: string | null, fd: FormData) {
 }
 
 export async function deleteDriver(id: string) {
-  await db.asset.updateMany({ where: { driverId: id }, data: { driverId: null } });
-  await db.trip.updateMany({ where: { driverId: id }, data: { driverId: null } });
-  await db.alert.updateMany({ where: { driverId: id }, data: { driverId: null } });
-  await db.user.updateMany({ where: { driverId: id }, data: { driverId: null } });
-  await db.driver.delete({ where: { id } });
+  await db.$transaction(async (tx) => {
+    // 1. Unlink optional relations across all modules
+    await tx.asset.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.trip.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.alert.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.user.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.fraudCase.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.productionLog.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.weighbridgeTicket.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.fuelLevelReading.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.unifiedAnomaly.updateMany({ where: { driverId: id }, data: { driverId: null } });
+    await tx.featureStoreRecord.deleteMany({ where: { entityType: "DRIVER", entityId: id } });
+
+    // 2. Delete driver (cascades attendance, person documents, competencies, violations, tripSessions)
+    await tx.driver.delete({ where: { id } });
+  });
   revalidatePath("/drivers");
   revalidatePath("/users");
 }

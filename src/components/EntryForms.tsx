@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, ReactNode, useEffect } from "react";
+import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus, Pencil, Trash2, Loader2, Camera, Calculator } from "lucide-react";
 import { cn, ASSET_CLASS_LABEL, inr } from "@/lib/utils";
@@ -54,17 +54,17 @@ function Inp({
 
     if (name === "phone") {
       if (!/^(?:\+91|91|0)?[6-9]\d{9}$/.test(val)) {
-        setError("Must be a valid 10-digit Indian mobile number.");
+        setError("Please enter a valid 10-digit mobile number.");
         return;
       }
     } else if (type === "email") {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-        setError("Must be a valid email address.");
+        setError("Please enter a valid email address (e.g. name@example.com).");
         return;
       }
     } else if (name === "licenseNo") {
       if (!/^[A-Za-z]{2}\d{2}\s?\d{11}$/.test(val)) {
-        setError("Format: State (2) + RTO (2) + Year (4) + Serial (7), e.g. RJ14 20241234567.");
+        setError("Please enter a valid license number (e.g. RJ14 20241234567).");
         return;
       }
     }
@@ -73,7 +73,7 @@ function Inp({
 
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-slate-600">
+      <span className="mb-1 block text-xs font-semibold text-slate-700">
         {label}
         {required && <span className="text-rose-500"> *</span>}
       </span>
@@ -92,7 +92,7 @@ function Inp({
           error ? "border-rose-300 focus:border-rose-400 focus:ring-rose-100" : ""
         )}
       />
-      {error && <p className="mt-1 text-[11px] font-medium text-rose-600 animate-fade-in">{error}</p>}
+      {error && <p className="mt-1 text-[11px] font-bold text-rose-600 animate-fade-in">{error}</p>}
     </label>
   );
 }

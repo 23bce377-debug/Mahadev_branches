@@ -65,7 +65,11 @@ export default async function MyWorkPage() {
 
   return (
     <Screen>
-      <MyHeader href="/my" note={`${driver.name.split(" ")[0]} · ${fmtDate(now)}`} />
+      <MyHeader
+        href="/my"
+        note={`${driver.name.split(" ")[0]} · ${fmtDate(now)}`}
+        regNo={vehicle?.registrationNo ?? undefined}
+      />
 
       {!vehicle && <NoVehicle />}
 
@@ -76,74 +80,102 @@ export default async function MyWorkPage() {
             label={state.label}
             hint={state.hint}
             meta={`${vehicle.registrationNo ?? vehicle.code} · ${place}`}
+            spokenText={`Vehicle status: ${state.label}. ${state.hint}`}
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <Fact label="Today's trips" value={String(today.length)} sub={today.length === 0 ? "Abhi tak koi trip nahi" : undefined} />
-            <Fact label="Distance today" value={`${Math.round(todayKm)} km`} />
+            <Fact
+              label="Today's Trips"
+              value={String(today.length)}
+              sub={today.length === 0 ? "No trips recorded today" : undefined}
+            />
+            <Fact
+              label="Distance Today"
+              value={`${Math.round(todayKm)} km`}
+            />
           </div>
         </>
       )}
 
-      <Fact label="Duty" value={shift.label} sub={shift.detail} tone={shift.tone} />
+      <Fact
+        label="Duty Status"
+        value={shift.label}
+        sub={shift.detail}
+        tone={shift.tone}
+      />
 
-      {/* Anything below this line is a reason to talk to the supervisor before
-          moving the vehicle, so it sits above the navigation, not under it. */}
+      {/* Critical warnings with 1-Tap Audio Playback in English */}
       {expired.length > 0 && (
         <Notice
           tone="bad"
-          title="Papers pura nahi hai — vehicle mat nikaalein"
+          title="Vehicle Documents Incomplete — Do Not Move Vehicle"
           lines={expired.map(docLine)}
           href="/my/documents"
-          cta="See documents"
+          cta="See Documents"
+          spokenText="Warning! Vehicle documents are expired or missing. Do not move the vehicle. Contact your supervisor."
         />
       )}
 
       {overdue.length > 0 && (
         <Notice
           tone="bad"
-          title="Service overdue"
+          title="Service Overdue"
           lines={overdue.map((s) => `${s.task} — ${s.label}`)}
           href="/my/service"
-          cta="See service"
+          cta="See Service"
+          spokenText="Attention: Vehicle service is overdue. Please report to the workshop."
         />
       )}
 
       {overdue.length === 0 && dueSoon.length > 0 && (
         <Notice
           tone="warn"
-          title="Service due"
+          title="Service Due Soon"
           lines={dueSoon.map((s) => `${s.task} — ${s.label}`)}
           href="/my/service"
-          cta="See service"
+          cta="See Service"
+          spokenText="Notice: Vehicle maintenance service is due soon."
         />
       )}
 
       {expired.length === 0 && expiring.length > 0 && (
         <Notice
           tone="warn"
-          title="Documents expiring soon"
+          title="Documents Expiring Soon"
           lines={expiring.map(docLine)}
           href="/my/documents"
-          cta="See documents"
+          cta="See Documents"
+          spokenText="Notice: Some vehicle compliance documents are expiring soon."
         />
       )}
 
-      <nav className="space-y-3">
-        <Tile href="/my/vehicle" label="My Vehicle" hint={vehicle ? (vehicle.registrationNo ?? vehicle.code) : "No vehicle yet"} />
-        <Tile href="/my/trips" label="My Trips" hint={`${trips.length} recent trips`} />
-        <Tile href="/my/fuel" label="Fuel" hint="Diesel bharne ka record" />
+      <nav className="space-y-3 pt-1">
+        <Tile
+          href="/my/vehicle"
+          label="My Vehicle"
+          hint={vehicle ? (vehicle.registrationNo ?? vehicle.code) : "No vehicle yet"}
+        />
+        <Tile
+          href="/my/trips"
+          label="My Trips"
+          hint={`${trips.length} recent trips recorded`}
+        />
+        <Tile
+          href="/my/fuel"
+          label="Fuel Entry"
+          hint="Record fuel fill & meter photos"
+        />
         <Tile
           href="/my/service"
-          label="Service"
-          hint="Service due aur problems"
-          badge={overdue.length > 0 ? { tone: "bad", text: String(overdue.length) } : undefined}
+          label="Service & Repairs"
+          hint="Check maintenance schedule and report defects"
+          badge={overdue.length > 0 ? { tone: "bad", text: `${overdue.length} Due` } : undefined}
         />
         <Tile
           href="/my/documents"
           label="My Documents"
-          hint="Licence aur vehicle papers"
-          badge={expired.length > 0 ? { tone: "bad", text: String(expired.length) } : undefined}
+          hint="Driving license and vehicle compliance"
+          badge={expired.length > 0 ? { tone: "bad", text: `${expired.length} Expired` } : undefined}
         />
       </nav>
     </Screen>
@@ -152,7 +184,7 @@ export default async function MyWorkPage() {
 
 /** One line of plain warning per document, with the number of days spelled out. */
 function docLine(d: DocRow): string {
-  if (d.state === "missing") return `${d.label} — record nahi hai`;
-  if (d.state === "expired") return `${d.label} — expired ${Math.abs(d.days ?? 0)} days ago`;
-  return `${d.label} — ${d.days} days left`;
+  if (d.state === "missing") return `${d.label} — Missing record`;
+  if (d.state === "expired") return `${d.label} — Expired ${Math.abs(d.days ?? 0)} days ago`;
+  return `${d.label} — ${d.days} days remaining`;
 }

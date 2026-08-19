@@ -37,7 +37,7 @@ export default async function FuelProblemsPage({
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-ink-900">Fuel Problems</h1>
         <p className="text-sm text-slate-500">
-          Diesel jo hisaab mein nahi aaya — kahan gaya, kisne dekha, kitna wapas mila
+          Unreconciled fuel discrepancies — audit trail, investigation status, and recovery
         </p>
       </div>
 

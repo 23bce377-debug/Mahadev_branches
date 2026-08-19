@@ -9,13 +9,10 @@ import {
   Fuel,
   Clock,
   Zap,
-  TrendingUp,
   Activity,
   Layers,
-  Flame,
   Gauge,
   ArrowLeft,
-  Calendar,
 } from "lucide-react";
 import Link from "next/link";
 import mockData from "@/lib/mock-data.json";

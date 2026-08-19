@@ -49,25 +49,25 @@ export function LocationGate({ children }: { children: React.ReactNode }) {
       {status === "prompt" && (
         <>
           <div>
-            <h1 className="text-2xl font-extrabold">Location चालू करें</h1>
-            <p className="mt-2 max-w-xs text-slate-300">इस ऐप को चलाने के लिए location ज़रूरी है। (Location is required to use this app.)</p>
+            <h1 className="text-2xl font-extrabold">Enable Location</h1>
+            <p className="mt-2 max-w-xs text-slate-300">Location access is required to use this application.</p>
           </div>
           <button onClick={enable} className="flex w-full max-w-xs items-center justify-center gap-2 rounded-2xl bg-brand-500 py-5 text-2xl font-extrabold shadow-lg active:scale-[0.98]">
-            <MapPin className="h-7 w-7" /> चालू करें · Allow
+            <MapPin className="h-7 w-7" /> Allow Location Access
           </button>
         </>
       )}
 
       {status === "denied" && (
         <>
-          <div className="flex items-center gap-2 text-amber-300"><TriangleAlert className="h-6 w-6" /><h1 className="text-xl font-bold">Location band hai</h1></div>
+          <div className="flex items-center gap-2 text-amber-300"><TriangleAlert className="h-6 w-6" /><h1 className="text-xl font-bold">Location Access Disabled</h1></div>
           <p className="max-w-xs text-sm text-slate-300">
-            Location off hai. Phone settings me allow karein:
+            Location is turned off. Please allow location access in your device settings:
             <br /><b>Settings → Apps → FleetView → Permissions → Location → Allow</b>
-            <br /><span className="text-xs">(Or Chrome: 🔒 icon → Permissions → Location → Allow)</span>
+            <br /><span className="text-xs">(Or in browser: 🔒 icon in address bar → Permissions → Location → Allow)</span>
           </p>
           <button onClick={enable} className="flex w-full max-w-xs items-center justify-center gap-2 rounded-2xl bg-white/10 py-4 text-lg font-bold ring-1 ring-white/20 active:scale-[0.98]">
-            <Settings className="h-5 w-5" /> फिर से कोशिश करें · Try again
+            <Settings className="h-5 w-5" /> Try Again
           </button>
         </>
       )}

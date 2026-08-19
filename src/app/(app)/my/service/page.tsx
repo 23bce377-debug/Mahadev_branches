@@ -57,11 +57,11 @@ export default async function MyServicePage({
 
   const hero =
     overdue.length > 0
-      ? { tone: "bad" as Tone, label: "Service overdue", hint: "Service due hai — supervisor ko aaj hi batayein." }
+      ? { tone: "bad" as Tone, label: "Service overdue", hint: "Service is overdue — please inform supervisor today." }
       : due.length > 0 || (dueDays != null && dueDays <= 15)
-        ? { tone: "warn" as Tone, label: "Service due", hint: "Service due hai. Workshop se date le lein." }
+        ? { tone: "warn" as Tone, label: "Service due", hint: "Service is due. Please schedule with workshop." }
         : unknown.length > 0 && service.length === unknown.length
-          ? { tone: "muted" as Tone, label: "Not known", hint: "Service ka data incomplete hai — office se poochhein." }
+          ? { tone: "muted" as Tone, label: "Not known", hint: "Service data incomplete — please consult office." }
           : { tone: "ok" as Tone, label: "All clear", hint: "No service pending on this vehicle." };
 
   return (
@@ -69,7 +69,7 @@ export default async function MyServicePage({
       <MyHeader href="/my/service" note={vehicle.registrationNo ?? vehicle.code} />
 
       {reported && (
-        <Notice tone="ok" title="Report bhej diya. Workshop dekh lega." />
+        <Notice tone="ok" title="Report submitted. Workshop has been notified." />
       )}
 
       <Hero

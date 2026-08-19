@@ -89,7 +89,7 @@ export default async function MyFuelPage({
           href="/my/fuel?action=fuel"
           className="flex min-h-[72px] w-full items-center justify-center rounded-2xl bg-brand-600 text-xl font-bold text-white shadow-sm active:scale-[0.99] active:bg-brand-700"
         >
-          + Diesel bharein
+          + Log Refueling
         </Link>
       )}
 
@@ -99,7 +99,7 @@ export default async function MyFuelPage({
       </div>
 
       {fills.length === 0 ? (
-        <Nothing>Abhi tak koi fuel record nahi hai.</Nothing>
+        <Nothing>No fuel entries recorded yet.</Nothing>
       ) : (
         <Group title={TERMS["Refuelling Event"]}>
           {fills.map((f) => (

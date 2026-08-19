@@ -32,7 +32,7 @@ export default async function TanksPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-ink-900">Site Tanks</h1>
-        <p className="text-sm text-slate-500">Har site ke tank mein kitna diesel hai, aur hisaab milta hai ya nahi</p>
+        <p className="text-sm text-slate-500">Site tank inventory levels and reconciliation status</p>
       </div>
 
       <PageTabs tabs={tabs} active={tab} basePath="/fuel/tanks" />

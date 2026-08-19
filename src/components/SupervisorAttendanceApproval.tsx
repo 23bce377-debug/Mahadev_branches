@@ -237,85 +237,150 @@ export function SupervisorAttendanceApproval({ view }: { view: AttendanceView })
             </p>
           </Card>
         ) : (
-          <Card className="overflow-hidden p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3.5 font-semibold">Driver Details</th>
-                    <th className="px-5 py-3.5 font-semibold">Vehicle & Project</th>
-                    <th className="px-5 py-3.5 font-semibold">Shift & Hours</th>
-                    <th className="px-5 py-3.5 font-semibold">Recorded Evidence</th>
-                    <th className="px-5 py-3.5 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.length === 0 ? (
+          <>
+            {/* Desktop Table View (>= 768px) */}
+            <Card className="hidden overflow-hidden p-0 md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                     <tr>
-                      <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
-                        {activeTab === "REVIEW"
-                          ? "Every shift in the window is marked in the register and closed."
-                          : "No records match your search."}
-                      </td>
+                      <th className="px-5 py-3.5 font-semibold">Driver Details</th>
+                      <th className="px-5 py-3.5 font-semibold">Vehicle & Project</th>
+                      <th className="px-5 py-3.5 font-semibold">Shift & Hours</th>
+                      <th className="px-5 py-3.5 font-semibold">Recorded Evidence</th>
+                      <th className="px-5 py-3.5 font-semibold">Status</th>
                     </tr>
-                  ) : (
-                    filtered.map((item) => (
-                      <tr key={item.id} className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-5 py-4">
-                          <div className="font-bold text-ink-900">{item.driverName}</div>
-                          <div className="text-xs text-slate-400">{dash(item.driverEmpCode)}</div>
-                          <button
-                            onClick={() => setViewHistoryRecord(item)}
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
-                          >
-                            <History className="h-3 w-3" /> Driver History
-                          </button>
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="font-semibold text-slate-800">{dash(item.vehicleCode)}</div>
-                          <div className="max-w-[180px] truncate text-xs text-slate-500">{dash(item.projectName)}</div>
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="font-bold text-ink-900">
-                            <HoursCell row={item} />
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-400">
-                            {item.date} · {dash(item.shift)}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            {dash(item.checkIn)} → {item.checkOut ?? (item.running ? "in progress" : "—")}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4">
-                          {/* Only what the session row actually holds. No pass/fail
-                              verdict is rendered because none is computed anywhere. */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
-                              Tracking: {dash(item.trackingSource)}
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
-                              Check-in: {dash(item.scanMethod)}
-                            </span>
-                            {item.lat !== null && item.lng !== null && (
-                              <button
-                                onClick={() => setViewGpsRecord(item)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
-                              >
-                                <MapPin className="h-3 w-3" /> Position
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4">
-                          <StatusBadge status={item.status} />
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filtered.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
+                          {activeTab === "REVIEW"
+                            ? "Every shift in the window is marked in the register and closed."
+                            : "No records match your search."}
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      filtered.map((item) => (
+                        <tr key={item.id} className="transition-colors hover:bg-slate-50/80">
+                          <td className="px-5 py-4">
+                            <div className="font-bold text-ink-900">{item.driverName}</div>
+                            <div className="text-xs text-slate-400">{dash(item.driverEmpCode)}</div>
+                            <button
+                              onClick={() => setViewHistoryRecord(item)}
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
+                            >
+                              <History className="h-3 w-3" /> Driver History
+                            </button>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="font-semibold text-slate-800">{dash(item.vehicleCode)}</div>
+                            <div className="max-w-[180px] truncate text-xs text-slate-500">{dash(item.projectName)}</div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="font-bold text-ink-900">
+                              <HoursCell row={item} />
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-400">
+                              {item.date} · {dash(item.shift)}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              {dash(item.checkIn)} → {item.checkOut ?? (item.running ? "in progress" : "—")}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
+                                Tracking: {dash(item.trackingSource)}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
+                                Check-in: {dash(item.scanMethod)}
+                              </span>
+                              {item.lat !== null && item.lng !== null && (
+                                <button
+                                  onClick={() => setViewGpsRecord(item)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                                >
+                                  <MapPin className="h-3 w-3" /> Position
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <StatusBadge status={item.status} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            {/* Mobile Adaptive Cards View (< 768px) */}
+            <div className="space-y-3 md:hidden">
+              {filtered.length === 0 ? (
+                <Card className="p-6 text-center text-xs text-slate-400">
+                  {activeTab === "REVIEW"
+                    ? "Every shift in the window is marked in the register and closed."
+                    : "No records match your search."}
+                </Card>
+              ) : (
+                filtered.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                      <div>
+                        <p className="font-bold text-base text-ink-900">{item.driverName}</p>
+                        <p className="text-xs text-slate-500">{dash(item.driverEmpCode)} · {item.date}</p>
+                      </div>
+                      <StatusBadge status={item.status} />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-slate-400 font-medium">Vehicle:</span>
+                        <p className="font-bold text-slate-800">{dash(item.vehicleCode)}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 font-medium">Project:</span>
+                        <p className="font-semibold text-slate-700 truncate">{dash(item.projectName)}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 font-medium">Hours:</span>
+                        <div className="font-bold text-ink-900"><HoursCell row={item} /></div>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 font-medium">Timing:</span>
+                        <p className="font-medium text-slate-600">{dash(item.checkIn)} → {item.checkOut ?? (item.running ? "in progress" : "—")}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex gap-1.5">
+                        {item.lat !== null && item.lng !== null && (
+                          <button
+                            onClick={() => setViewGpsRecord(item)}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-bold text-brand-700 active:scale-95"
+                          >
+                            <MapPin className="h-3.5 w-3.5" /> GPS Location
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setViewHistoryRecord(item)}
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-700 active:scale-95"
+                        >
+                          <History className="h-3.5 w-3.5" /> History
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-          </Card>
+          </>
         )
       ) : (
         /* Analytics View — aggregated from the same rows on the server */

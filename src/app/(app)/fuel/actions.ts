@@ -46,7 +46,16 @@ export async function saveTank(id: string | null, fd: FormData) {
 }
 
 export async function deleteTank(id: string) {
-  await db.fuelTank.delete({ where: { id } });
+  await db.$transaction(async (tx) => {
+    // Unlink optional relations from historical transactions and anomalies
+    await tx.fuelTransaction.updateMany({ where: { tankId: id }, data: { tankId: null } });
+    await tx.fuelAnomaly.updateMany({ where: { tankId: id }, data: { tankId: null } });
+    await tx.unifiedAnomaly.updateMany({ where: { tankId: id }, data: { tankId: null } });
+    await tx.featureStoreRecord.deleteMany({ where: { entityType: "TANK", entityId: id } });
+
+    // Delete fuel tank (cascades receipts, dips, recons)
+    await tx.fuelTank.delete({ where: { id } });
+  });
   refresh();
 }
 

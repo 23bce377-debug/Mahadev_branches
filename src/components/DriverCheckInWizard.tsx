@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, Badge } from "@/components/ui";
+import { SpeakButton } from "@/components/SpeakButton";
 import {
   UserCheck,
   Truck,
@@ -11,14 +12,9 @@ import {
   CheckCircle2,
   Play,
   StopCircle,
-  Clock,
-  ShieldCheck,
-  AlertTriangle,
   RotateCcw,
   Check,
   ChevronRight,
-  Radio,
-  FileText,
   Fuel,
   Wrench,
 } from "lucide-react";
@@ -132,7 +128,7 @@ export function DriverCheckInWizard() {
     setTimeout(() => {
       setIsSubmitting(false);
       if (typeof window !== "undefined") {
-        window.location.href = "/driver";
+        window.location.href = "/my";
       }
     }, 600);
   };
@@ -443,20 +439,27 @@ export function DriverCheckInWizard() {
       {/* Step 6: Daily Safety Checklist */}
       {step === "CHECKLIST" && (
         <Card className="p-6 space-y-5 animate-fade-up">
-          <div>
-            <h3 className="text-lg font-bold text-ink-900">6. Daily Pre-Shift Safety Checklist / सुरक्षा जांच</h3>
-            <p className="text-sm text-slate-500">Confirm essential safety items before starting the engine.</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-ink-900">6. Daily Pre-Shift Safety Checklist</h3>
+              <p className="text-sm text-slate-500">Confirm essential safety items before starting the engine.</p>
+            </div>
+            <SpeakButton
+              text="Please check brakes, tyre pressure, engine oil, lights, horn, and seatbelt before starting your shift."
+              variant="chip"
+              label="Listen"
+            />
           </div>
 
           <div className="space-y-3">
             {[
-              { key: "brakes", label: "Brakes & Handbrake / ब्रेक चेक" },
-              { key: "tyres", label: "Tyres & Pressure / टायर प्रेशर" },
-              { key: "engineOil", label: "Engine Oil & Coolant / इंजन ऑयल" },
-              { key: "lights", label: "Headlights & Indicators / लाइट्स" },
-              { key: "horn", label: "Horn & Reverse Alarm / हॉर्न" },
-              { key: "seatbelt", label: "Seatbelt & Safety Glass / सीटबेल्ट" },
-              { key: "reverseCamera", label: "Reverse Camera / रियर कैमरा" },
+              { key: "brakes", label: "Brakes & Handbrake" },
+              { key: "tyres", label: "Tyres & Pressure" },
+              { key: "engineOil", label: "Engine Oil & Coolant" },
+              { key: "lights", label: "Headlights & Indicators" },
+              { key: "horn", label: "Horn & Reverse Alarm" },
+              { key: "seatbelt", label: "Seatbelt & Safety Glass" },
+              { key: "reverseCamera", label: "Reverse Camera" },
             ].map((item) => {
               const checked = checklist[item.key as keyof typeof checklist];
               return (

@@ -53,7 +53,7 @@ export async function Hook_AnomalyClassifier(featureVector: FeatureVector): Prom
 /**
  * Hook 2: Analog Fuel Gauge Vision Model Hook
  */
-export async function Hook_FuelLevelVisionModel(_imageBytes: Uint8Array): Promise<{ levelPct: number; confidence: number }> {
+export async function Hook_FuelLevelVisionModel(): Promise<{ levelPct: number; confidence: number }> {
   // Future Hook for customized edge vision models
   return { levelPct: 75.0, confidence: 0.95 };
 }
@@ -69,7 +69,7 @@ export async function Hook_ConsumptionPredictor(_assetId: string, deltaWork: num
 /**
  * Hook 4: Supplier Risk Scorer Hook
  */
-export async function Hook_SupplierRiskScorer(_supplierName: string): Promise<{ trustScore: number; riskRating: string }> {
+export async function Hook_SupplierRiskScorer(): Promise<{ trustScore: number; riskRating: string }> {
   return { trustScore: 88.5, riskRating: "LOW_RISK" };
 }
 

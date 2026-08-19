@@ -49,13 +49,13 @@ export default async function MyDocumentsPage() {
       ? {
           tone: "bad" as Tone,
           label: `${bad.length} problem${bad.length === 1 ? "" : "s"}`,
-          hint: "Papers pura nahi hai. Office ko aaj batayein.",
+          hint: "Documents are incomplete. Please inform the office.",
         }
       : soon.length > 0
         ? {
             tone: "warn" as Tone,
             label: `${soon.length} expiring`,
-            hint: "Document jaldi expire hoga — renew karwa lein.",
+            hint: "Document expiring soon — renewal required.",
           }
         : { tone: "ok" as Tone, label: "All in order", hint: "Every document on record is valid." };
 

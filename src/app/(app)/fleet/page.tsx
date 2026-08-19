@@ -31,7 +31,7 @@ export default async function FleetPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-ink-900">Fleet</h1>
-        <p className="text-sm text-slate-500">Gaadi aur machine — kaunsi hai, kahan hai, kiske paas hai</p>
+        <p className="text-sm text-slate-500">Vehicles and machinery — status, location, and active assignment</p>
       </div>
 
       <PageTabs tabs={TABS} active={tab} basePath="/fleet" />

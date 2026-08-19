@@ -15,7 +15,6 @@ import {
   Loader2,
   ArrowRight,
   Sparkles,
-  Command,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SearchResultItem } from "@/app/api/search/route";
@@ -118,46 +117,52 @@ export function CommandPalette({
     [handleClose, router]
   );
 
+  // Group results by category and construct flattened array for strict index alignment
+  const groupedResults = React.useMemo(() => {
+    return results.reduce<Record<string, SearchResultItem[]>>((acc, item) => {
+      acc[item.category] = acc[item.category] || [];
+      acc[item.category].push(item);
+      return acc;
+    }, {});
+  }, [results]);
+
+  const flattenedResults = React.useMemo(() => {
+    return Object.values(groupedResults).flat();
+  }, [groupedResults]);
+
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       handleClose();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      if (results.length > 0) {
-        setSelectedIndex((prev) => (prev + 1) % results.length);
+      if (flattenedResults.length > 0) {
+        setSelectedIndex((prev) => (prev + 1) % flattenedResults.length);
       }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (results.length > 0) {
-        setSelectedIndex((prev) => (prev - 1 + results.length) % results.length);
+      if (flattenedResults.length > 0) {
+        setSelectedIndex((prev) => (prev - 1 + flattenedResults.length) % flattenedResults.length);
       }
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (results.length > 0 && results[selectedIndex]) {
-        handleSelect(results[selectedIndex]);
+      if (flattenedResults.length > 0 && flattenedResults[selectedIndex]) {
+        handleSelect(flattenedResults[selectedIndex]);
       }
     }
   };
 
   // Scroll selected item into view
   useEffect(() => {
-    if (listRef.current && results.length > 0) {
+    if (listRef.current && flattenedResults.length > 0) {
       const activeEl = listRef.current.querySelector(`[data-index="${selectedIndex}"]`);
       if (activeEl) {
         activeEl.scrollIntoView({ block: "nearest" });
       }
     }
-  }, [selectedIndex, results.length]);
+  }, [selectedIndex, flattenedResults.length]);
 
   if (!isOpen) return null;
-
-  // Group results by category
-  const groupedResults = results.reduce<Record<string, SearchResultItem[]>>((acc, item) => {
-    acc[item.category] = acc[item.category] || [];
-    acc[item.category].push(item);
-    return acc;
-  }, {});
 
   const quickNav = [
     { label: "Vehicles & Equipment", hint: "Fleet register", href: "/fleet", icon: Truck },

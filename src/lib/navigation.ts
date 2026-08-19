@@ -56,14 +56,14 @@ export const MODULES: NavItem[] = [
   {
     href: "/",
     label: "Dashboard",
-    hint: "Kya chal raha hai",
+    hint: "Operations overview",
     icon: "LayoutDashboard",
     permission: null,
   },
   {
     href: "/fleet",
     label: "Fleet",
-    hint: "Gaadi kahan hai",
+    hint: "Vehicle locations & tracking",
     icon: "Truck",
     permission: "fleet.view",
     children: [
@@ -75,7 +75,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/fuel",
     label: "Fuel",
-    hint: "Kitna diesel use hua",
+    hint: "Fuel consumption & issues",
     icon: "Fuel",
     permission: "fuel.view",
     children: [
@@ -88,7 +88,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/people",
     label: "People",
-    hint: "Kaun kaam par hai",
+    hint: "Attendance, shifts & staff",
     icon: "Users",
     permission: "people.view",
     children: [
@@ -100,7 +100,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/sites",
     label: "Sites & Work",
-    hint: "Site par kya kaam chal raha hai",
+    hint: "Work done & material logs",
     icon: "MapPin",
     permission: "production.view",
     children: [
@@ -112,7 +112,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/maintenance",
     label: "Maintenance",
-    hint: "Kiski service karni hai",
+    hint: "Service schedule & maintenance",
     icon: "Wrench",
     permission: "maintenance.view",
     children: [
@@ -124,7 +124,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/compliance",
     label: "Compliance",
-    hint: "Kaunse documents expire ho rahe hain",
+    hint: "Expiring documents & renewals",
     icon: "ShieldCheck",
     permission: "compliance.view",
     children: [
@@ -135,7 +135,7 @@ export const MODULES: NavItem[] = [
   {
     href: "/reports",
     label: "Reports",
-    hint: "Business kaisa chal raha hai",
+    hint: "Financial health & summary",
     icon: "BarChart3",
     permission: "reports.view",
     children: [
@@ -168,12 +168,12 @@ export const MODULES: NavItem[] = [
  * cut-down fleet manager.
  */
 export const DRIVER_MODULES: NavItem[] = [
-  { href: "/my", label: "My Work", hint: "Aaj ka kaam", icon: "LayoutDashboard", permission: null },
-  { href: "/my/vehicle", label: "My Vehicle", hint: "Meri gaadi", icon: "Truck", permission: null },
+  { href: "/my", label: "My Work", hint: "Today's assignments & shift", icon: "LayoutDashboard", permission: null },
+  { href: "/my/vehicle", label: "My Vehicle", hint: "Assigned vehicle status", icon: "Truck", permission: null },
   { href: "/my/trips", label: "My Trips", hint: "Trip history", icon: "Route", permission: null },
-  { href: "/my/fuel", label: "Fuel", hint: "Diesel bharna", icon: "Fuel", permission: null },
-  { href: "/my/service", label: "Service", hint: "Service aur problem", icon: "Wrench", permission: null },
-  { href: "/my/documents", label: "My Documents", hint: "Licence aur papers", icon: "ShieldCheck", permission: null },
+  { href: "/my/fuel", label: "Fuel", hint: "Refueling records", icon: "Fuel", permission: null },
+  { href: "/my/service", label: "Service", hint: "Service & issues", icon: "Wrench", permission: null },
+  { href: "/my/documents", label: "My Documents", hint: "Licence & documents", icon: "ShieldCheck", permission: null },
 ];
 
 /** The menu this particular person should see. */

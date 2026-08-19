@@ -57,7 +57,7 @@ export default async function MyVehiclePage({
     <Screen>
       <MyHeader href="/my/vehicle" note={vehicle.registrationNo ?? vehicle.code} />
 
-      {error && <Notice tone="warn" title="Problem save nahi hui — please pick one option and try again." />}
+      {error && <Notice tone="warn" title="Could not save issue — please select an option and try again." />}
 
       <Hero tone={state.tone} label={state.label} hint={state.hint} meta={`Last update ${timeAgo(vehicle.lastSeen)}`} />
 
@@ -81,7 +81,7 @@ export default async function MyVehiclePage({
           </>
         ) : (
           // Saying nothing would read as an empty tank; saying "0%" would be a lie.
-          <p className="mt-2 text-base text-slate-500">Is vehicle ka fuel data nahi aata. Fill karte waqt photo lein.</p>
+          <p className="mt-2 text-base text-slate-500">Fuel sensor data is not available for this vehicle. Please capture a photo when refueling.</p>
         )}
       </section>
 
@@ -105,7 +105,7 @@ export default async function MyVehiclePage({
           getting filed.
       ------------------------------------------------------------------- */}
       <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="text-lg font-bold text-ink-900">Koi problem hai?</h2>
+        <h2 className="text-lg font-bold text-ink-900">Report a problem</h2>
         <p className="mt-1 text-sm text-slate-500">Tell the workshop. Pick what is wrong.</p>
 
         <form action={reportProblem} className="mt-4 space-y-3">
@@ -132,14 +132,14 @@ export default async function MyVehiclePage({
 
           <label className="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-xl bg-rose-50 px-4 text-base font-semibold text-rose-800 ring-1 ring-rose-200 has-[:checked]:ring-2 has-[:checked]:ring-rose-500">
             <input type="checkbox" name="stopped" className="h-5 w-5 accent-rose-600" />
-            Gaadi chal nahi rahi
+            Vehicle cannot be driven (Breakdown)
           </label>
 
           <textarea
             name="note"
             rows={3}
             maxLength={500}
-            placeholder="Kuch aur batana hai? (optional)"
+            placeholder="Additional details (optional)"
             className="w-full rounded-xl bg-slate-50 p-4 text-base text-ink-900 ring-1 ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
 

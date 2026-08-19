@@ -53,7 +53,7 @@ export async function QrStickers() {
       {codes.length === 0 ? (
         <Card className="print:hidden">
           <p className="py-12 text-center text-sm text-slate-500">
-            No QR stickers issued yet — press <strong>Issue QR Codes</strong> on the Trips screen, phir yahan print kar sakte hain.
+            No QR stickers issued yet — press <strong>Issue QR Codes</strong> on the Trips screen to enable printing here.
           </p>
         </Card>
       ) : (

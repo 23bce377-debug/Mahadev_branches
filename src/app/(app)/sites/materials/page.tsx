@@ -90,7 +90,7 @@ export default async function MaterialsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink-900">Material Weighing</h1>
           <p className="text-sm text-slate-500">
-            Kitna maal nikla aur kitna pahuncha — every load weighed out, weighed in, and the gap between the two
+            Dispatch vs receipt reconciliation — every load weighed out, weighed in, and the gap between the two
           </p>
         </div>
         <TicketForm assets={assetOpts} drivers={driverOpts} projects={projOpts} dispatchNos={openDispatchNos} />
@@ -248,7 +248,7 @@ export default async function MaterialsPage() {
               {pairs.length === 0 && (
                 <tr>
                   <td colSpan={9} className="px-5 py-12 text-center text-slate-400">
-                    Abhi koi weighing slip record nahi hui. Record a dispatch when a load leaves, and its receipt when it lands.
+                    No weighing slips recorded yet. Record a dispatch when a load leaves, and its receipt when it lands.
                   </td>
                 </tr>
               )}

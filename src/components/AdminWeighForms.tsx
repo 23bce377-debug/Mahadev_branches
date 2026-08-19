@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useTransition, ReactNode, useEffect } from "react";
+import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { X, Plus, Loader2, Trash2, Calculator, Scale, CheckCircle2, AlertTriangle } from "lucide-react";
+import { X, Plus, Loader2, Trash2, Scale, AlertTriangle } from "lucide-react";
 import { cn, inr, num } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { seedRoles, saveRole, deleteRole, assignRole, linkUserToDriver } from "@/app/(app)/admin/actions";
 import { saveTicket, deleteTicket } from "@/app/(app)/weighbridge/actions";
-import { permissionsByModule, PERMISSIONS } from "@/lib/rbac";
+import { permissionsByModule } from "@/lib/rbac";
 import { MATERIALS } from "@/lib/weighbridge";
 
 type Opt = { id: string; label: string };
@@ -108,7 +108,7 @@ export function SeedRolesButton() {
             setMsg(`${r.roles} roles · ${r.linked} users linked`);
             toast.success("✓ Installed standard roles successfully", `${r.roles} roles configured`);
             router.refresh();
-          } catch (err) {
+          } catch {
             toast.error("Role installation failed");
           }
         })}

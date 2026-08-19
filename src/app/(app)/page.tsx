@@ -119,7 +119,7 @@ export default async function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink-900">Dashboard</h1>
-          <p className="text-sm text-slate-500">Aaj kya chal raha hai · {num(totalAssets)} vehicles and machines</p>
+          <p className="text-sm text-slate-500">Operations summary · {num(totalAssets)} vehicles and machines</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge color="bg-emerald-100 text-emerald-700 ring-emerald-600/20">

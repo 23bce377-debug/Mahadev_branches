@@ -201,7 +201,7 @@ export default async function TripsPage() {
               })}
               {sessions.length === 0 && (
                 <tr><td colSpan={9} className="px-5 py-10 text-center text-slate-400">
-                  Koi trip abhi record nahi hui. Issue QR stickers, put them in the cabins, and drivers scan to check in.
+                  No trips recorded yet. Issue QR stickers, place them in cabins, and drivers can scan to check in.
                 </td></tr>
               )}
             </tbody>

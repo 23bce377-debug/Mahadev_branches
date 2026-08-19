@@ -4,7 +4,19 @@ import React, { useState } from "react";
 import { ProductionEntryForm } from "@/components/ProductionEntryForm";
 import { ScrollText, LayoutDashboard } from "lucide-react";
 
-export function ProductionContainer({ children }: { children: React.ReactNode }) {
+type Opt = { id: string; label: string };
+
+export function ProductionContainer({
+  assets = [],
+  projects = [],
+  drivers = [],
+  children,
+}: {
+  assets?: Opt[];
+  projects?: Opt[];
+  drivers?: Opt[];
+  children: React.ReactNode;
+}) {
   const [activeTab, setActiveTab] = useState<"OVERVIEW" | "ENTRY">("OVERVIEW");
 
   return (
@@ -14,7 +26,7 @@ export function ProductionContainer({ children }: { children: React.ReactNode })
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink-900">Work &amp; Production</h1>
           <p className="text-sm text-slate-500">
-            Site par kitna kaam hua — output, machine hours aur diesel, ek jagah.
+            Site operational metrics — output, machine hours, and fuel consumption in one place.
           </p>
         </div>
 
@@ -22,7 +34,7 @@ export function ProductionContainer({ children }: { children: React.ReactNode })
         <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
           <button
             onClick={() => setActiveTab("OVERVIEW")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeTab === "OVERVIEW"
                 ? "bg-white text-brand-600 shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -32,7 +44,7 @@ export function ProductionContainer({ children }: { children: React.ReactNode })
           </button>
           <button
             onClick={() => setActiveTab("ENTRY")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeTab === "ENTRY"
                 ? "bg-white text-emerald-600 shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -47,7 +59,7 @@ export function ProductionContainer({ children }: { children: React.ReactNode })
       {activeTab === "OVERVIEW" && children}
       {activeTab === "ENTRY" && (
         <div className="py-2">
-          <ProductionEntryForm />
+          <ProductionEntryForm assets={assets} projects={projects} drivers={drivers} />
         </div>
       )}
     </div>

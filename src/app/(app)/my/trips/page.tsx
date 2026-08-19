@@ -53,7 +53,7 @@ export default async function MyTripsPage() {
         <Fact label="Last 30 trips" value={`${num(totalKm)} km`} sub="total distance" />
       </div>
 
-      {trips.length === 0 && <Nothing>Abhi tak koi trip record nahi hua.</Nothing>}
+      {trips.length === 0 && <Nothing>No trips recorded yet.</Nothing>}
 
       {[...days.entries()].map(([day, rows]) => (
         <Group key={day} title={dayHeading(day, now)}>
@@ -63,7 +63,7 @@ export default async function MyTripsPage() {
               title={`${Math.round(t.distanceKm)} km`}
               subtitle={startedAt(t.start)}
               right={t.running ? "Running" : duration(t.hours)}
-              rightSub={t.running ? "abhi chalu" : "on the road"}
+              rightSub={t.running ? "in progress" : "completed"}
               tone={t.running ? "ok" : undefined}
             />
           ))}

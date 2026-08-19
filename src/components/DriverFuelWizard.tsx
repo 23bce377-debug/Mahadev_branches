@@ -4,7 +4,8 @@ import { useState, useRef, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveFuel, saveServicePhotos } from "@/app/(app)/entry-actions";
 import { PushButton } from "@/components/PushButton";
-import { Truck, Camera, Check, ArrowLeft, Delete, Volume2, Fuel, LogOut, Loader2, CircleCheck, Wrench, X, Pencil, Sparkles } from "lucide-react";
+import { TactileNumpad } from "@/components/TactileNumpad";
+import { Truck, Camera, Check, ArrowLeft, Volume2, Fuel, LogOut, Loader2, CircleCheck, Wrench, X, Pencil, Sparkles } from "lucide-react";
 
 type Vehicle = { id: string; code: string; regNo: string | null; name: string };
 type Recent = { id: string; code: string; regNo: string | null; qty: number; date: string; odo: string | null; pump: string | null };
@@ -282,45 +283,25 @@ export function DriverFuelWizard({ vehicles, driverName, recent, defaultProjectI
 
 
 
-  // ---- NUMPAD overlay (to fix OCR value) ----
+  // ---- NUMPAD overlay (to fix OCR value) using shared TactileNumpad ----
   if (numpad) {
     const target = numpad;
     const val = target === "odo" ? odoValue : target === "rate" ? rate : litres;
     const setVal = target === "odo" ? setOdoValue : target === "rate" ? setRate : setLitres;
     const isRate = target === "rate";
-    const press = (d: string) => setVal((q) => {
-      if (d === "." && q.includes(".")) return q;
-      return q.length < 7 ? q + d : q;
-    });
-    const keys = isRate
-      ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"]
-      : ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "back"];
-    const title = target === "odo" ? "मीटर नंबर" : isRate ? "रेट ₹/लीटर" : "कितने लीटर?";
-    const unit = target === "odo" ? "मीटर" : isRate ? "₹/लीटर" : "लीटर";
+    const title = target === "odo" ? "Odometer Reading" : isRate ? "Diesel Rate (₹/L)" : "Fuel Quantity (Litres)";
+    const unit = target === "odo" ? "km / hrs" : isRate ? "₹ per litre" : "Litres";
+
     return (
-      <div className="flex min-h-screen flex-col bg-slate-50">
-        <header className="flex items-center gap-3 bg-white px-3 py-3 shadow-sm">
-          <button onClick={() => setNumpad(null)} className="rounded-xl bg-slate-100 p-3"><ArrowLeft className="h-6 w-6" /></button>
-          <p className="text-lg font-bold">{title}</p>
-        </header>
-        <div className="flex items-center justify-center py-6">
-          <div className="rounded-2xl bg-white px-8 py-5 text-center shadow-sm">
-            <p className="text-6xl font-extrabold text-ink-900">{val || "0"}</p>
-            <p className="text-lg font-semibold text-slate-400">{unit}</p>
-          </div>
-        </div>
-        <div className="grid flex-1 grid-cols-3 gap-2.5 px-4">
-          {keys.map((k) => (
-            <button key={k} onClick={() => k === "C" ? setVal("") : k === "back" ? setVal((q) => q.slice(0, -1)) : press(k)}
-              className={`flex items-center justify-center rounded-2xl text-3xl font-extrabold shadow-sm active:scale-95 ${k === "C" ? "bg-rose-100 text-rose-600" : k === "back" ? "bg-amber-100 text-amber-700" : "bg-white text-ink-900"}`}>
-              {k === "back" ? <Delete className="h-8 w-8" /> : k === "C" ? "✕" : k}
-            </button>
-          ))}
-        </div>
-        <div className="p-4">
-          <button onClick={() => setNumpad(null)} className="w-full rounded-2xl bg-emerald-500 py-5 text-2xl font-extrabold text-white shadow-lg active:scale-[0.98]">ठीक है</button>
-        </div>
-      </div>
+      <TactileNumpad
+        title={title}
+        unit={unit}
+        value={val}
+        onChange={(newVal) => setVal(newVal)}
+        onClose={() => setNumpad(null)}
+        allowDecimal={isRate || target === "litres"}
+        maxLength={7}
+      />
     );
   }
 

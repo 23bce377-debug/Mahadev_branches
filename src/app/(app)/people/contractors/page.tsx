@@ -2,9 +2,9 @@ import { db } from "@/lib/db";
 import { Card, SectionTitle, Badge, StatCard, Progress } from "@/components/ui";
 import { ContractForm, LogForm, DeleteHire, HireInspectionForm, AmendmentForm, PaymentForm, ApproveButton } from "@/components/HireForms";
 import { MultiBar } from "@/components/charts";
-import { utilisation, unitOf, type ContractLite, type LogLite } from "@/lib/hire";
+import { utilisation, type ContractLite, type LogLite } from "@/lib/hire";
 import { inr, num, fmtDate, ASSET_CLASS_LABEL } from "@/lib/utils";
-import { Handshake, TriangleAlert, IndianRupee, Gauge, CalendarClock } from "lucide-react";
+import { Handshake, TriangleAlert, Gauge, CalendarClock } from "lucide-react";
 import Link from "next/link";
 import { requirePage, assetScope } from "@/lib/access";
 

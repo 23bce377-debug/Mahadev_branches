@@ -90,7 +90,7 @@ async function LiveMapSection({ access }: { access: Awaited<ReturnType<typeof re
       {markers.length > 0 && (
         <p className="text-xs text-slate-500">
           {stopped > 0
-            ? `${stopped} vehicle abhi stopped hai — tap a marker for its last reported position and meter.`
+            ? `${stopped} vehicle${stopped === 1 ? "" : "s"} currently stopped — tap a marker for last reported position and meter.`
             : "Tap a marker for the vehicle's last reported position and meter."}
         </p>
       )}

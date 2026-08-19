@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useTransition, useEffect } from "react";
-import { AlertTriangle, Loader2, X, Trash2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Loader2, X, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface ConfirmDialogProps {
@@ -85,7 +85,7 @@ export function ConfirmDialog({
   return (
     <div
       className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm animate-fade-up"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="relative my-8 w-full max-w-md overflow-hidden rounded-3xl border border-white/50 bg-white p-6 shadow-2xl ring-1 ring-black/5"
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             {description && <p className="mt-1 text-sm text-slate-500 leading-relaxed">{description}</p>}
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             aria-label="Close dialog"
           >
@@ -136,7 +136,7 @@ export function ConfirmDialog({
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={pending}
             className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50"
           >

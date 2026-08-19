@@ -34,7 +34,7 @@ export default async function PeoplePage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-ink-900">People</h1>
-        <p className="text-sm text-slate-500">Kaun kaam par hai, kiske paas kaunsa licence hai</p>
+        <p className="text-sm text-slate-500">Workforce roster, attendance status, and driver certifications</p>
       </div>
 
       <PageTabs tabs={TABS} active={tab} basePath="/people" />

@@ -146,22 +146,22 @@ export function vehicleState(
     return {
       key: "unknown",
       label: "No update",
-      hint: "Vehicle ka naya update nahi aaya. Supervisor ko batayein.",
+      hint: "No recent updates from vehicle. Please inform supervisor.",
       tone: "muted",
     };
   }
   if (v.speed > 3) {
-    return { key: "running", label: "Running", hint: "Vehicle chal rahi hai.", tone: "ok" };
+    return { key: "running", label: "Running", hint: "Vehicle is running.", tone: "ok" };
   }
   if (ignitionOn === true) {
     return {
       key: "idle",
       label: "Idle",
-      hint: "Engine chalu hai par vehicle khadi hai — diesel jal raha hai.",
+      hint: "Engine is idling while vehicle is stationary.",
       tone: "warn",
     };
   }
-  return { key: "stopped", label: "Stopped", hint: "Vehicle abhi stopped hai.", tone: "info" };
+  return { key: "stopped", label: "Stopped", hint: "Vehicle is currently stopped.", tone: "info" };
 }
 
 /** Ignition from the newest reading for this one vehicle. Null when unknown. */
@@ -188,8 +188,8 @@ export async function latestIgnition(vehicleId: string): Promise<boolean | null>
  */
 export async function whereIsIt(v: MyVehicle): Promise<string> {
   const hasFix = v.lat !== 0 || v.lng !== 0;
-  if (!hasFix) return "Location abhi record nahi hui";
-  if (!v.projectId) return "Location mili hai, par jagah ka naam record nahi hai";
+  if (!hasFix) return "Location not recorded yet";
+  if (!v.projectId) return "Location received, but site name is not assigned";
 
   const sites = await db.site.findMany({
     where: { projectId: v.projectId, active: true },
@@ -202,10 +202,10 @@ export async function whereIsIt(v: MyVehicle): Promise<string> {
     .sort((a, b) => a.km - b.km)[0];
 
   if (near) {
-    if (near.km * 1000 <= near.radiusM) return `${near.name} par`;
-    if (near.km <= 25) return `${near.name} se ${near.km.toFixed(0)} km door`;
+    if (near.km * 1000 <= near.radiusM) return `At ${near.name}`;
+    if (near.km <= 25) return `${near.km.toFixed(0)} km from ${near.name}`;
   }
-  return v.projectName ? `${v.projectName} area` : "Jagah ka naam record nahi hai";
+  return v.projectName ? `${v.projectName} area` : "Location name not recorded";
 }
 
 /* ------------------------------------------------------------------- trips */
@@ -309,7 +309,7 @@ export async function myShift(driverId: string, now: Date = new Date()): Promise
     const since = session.startedAt.toLocaleTimeString("en-IN", {
       timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
     });
-    return { onDuty: true, label: "On duty", detail: `Shift ${since} se chalu hai`, tone: "ok" };
+    return { onDuty: true, label: "On duty", detail: `Shift active since ${since}`, tone: "ok" };
   }
 
   if (attendance) {
@@ -323,7 +323,7 @@ export async function myShift(driverId: string, now: Date = new Date()): Promise
     };
   }
 
-  return { onDuty: false, label: "Not started", detail: "Aaj ki haziri abhi mark nahi hui", tone: "muted" };
+  return { onDuty: false, label: "Not started", detail: "Attendance not marked today", tone: "muted" };
 }
 
 /* ----------------------------------------------------------------- service */
@@ -359,7 +359,7 @@ export async function myServiceDue(vehicle: MyVehicle, now: Date = new Date()): 
       const due = pmDue(s as ScheduleLite, vehicle.meterValue, meterIsHours, now);
       return {
         task: s.taskName,
-        label: due.assessable ? due.label : "Data incomplete hai — supervisor se poochhein",
+        label: due.assessable ? due.label : "Data incomplete — consult supervisor",
         status: due.status,
         assessable: due.assessable,
       };
@@ -374,7 +374,7 @@ function rank(s: ServiceItem["status"]): number {
 /**
  * The problems a driver can pick from, in the words they would use.
  *
- * A free-text-only form gets "gaadi kharab" and nothing else, which tells the
+ * A free-text-only form gets "breakdown" and nothing else, which tells the
  * workshop to send a mechanic with no idea what to bring. Six buttons and an
  * optional note gets a fitter who arrives with the right spanner. `blocking`
  * marks the ones that decide priority even when the vehicle is still moving.

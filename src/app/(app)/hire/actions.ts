@@ -84,79 +84,173 @@ export async function deleteLog(id: string) {
 
 export async function saveHireInspection(contractId: string, fd: FormData) {
   const session = await getSession();
-  const data = {
-    contractId,
-    type: s(fd, "type") || "ON_HIRE",
-    date: dt(fd, "date"),
-    inspector: s(fd, "inspector") || session?.name || "Admin",
-    meterValue: n(fd, "meterValue"),
-    fuelLevelPct: n(fd, "fuelLevelPct") || null,
-    condition: s(fd, "condition") || "GOOD",
-    damages: s(fd, "damages") || null,
-    status: s(fd, "status") || "SUBMITTED",
-  };
-  // Mocked for local testing without DB migration
-  // await db.hireInspection.create({ data });
-  await new Promise(r => setTimeout(r, 400));
+  const contract = await db.hireContract.findUnique({ where: { id: contractId }, include: { asset: true } });
+  if (!contract) throw new Error("Contract not found");
+
+  const meterValue = n(fd, "meterValue");
+  const fuelLevelPct = n(fd, "fuelLevelPct");
+  const type = s(fd, "type") || "ON_HIRE";
+
+  if (contract.assetId) {
+    const updateData: { meterValue?: number; fuelLevelPct?: number; fuelLevelAt?: Date } = {};
+    if (meterValue > (contract.asset.meterValue ?? 0)) {
+      updateData.meterValue = meterValue;
+    }
+    if (fuelLevelPct > 0) {
+      updateData.fuelLevelPct = fuelLevelPct;
+      updateData.fuelLevelAt = new Date();
+    }
+    if (Object.keys(updateData).length > 0) {
+      await db.asset.update({ where: { id: contract.assetId }, data: updateData });
+    }
+  }
+
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      actorRole: session?.role ?? null,
+      action: "INSPECT",
+      module: "HIRE",
+      entity: "HireContract",
+      entityId: contractId,
+      summary: `Hire inspection (${type}) recorded for asset ${contract.asset.code} by ${s(fd, "inspector") || session?.name || "Supervisor"}`,
+      changes: JSON.stringify({ meterValue, fuelLevelPct, condition: s(fd, "condition") || "GOOD", damages: s(fd, "damages") || null }),
+    },
+  });
+
   refresh();
 }
 
 export async function saveContractAmendment(contractId: string, fd: FormData) {
   const session = await getSession();
-  const data = {
-    contractId,
-    effectiveDate: dt(fd, "effectiveDate"),
-    previousRate: n(fd, "previousRate"),
-    newRate: n(fd, "newRate"),
-    reason: s(fd, "reason"),
-    approvedBy: session?.name || "Admin",
-  };
-  // Mocked for local testing without DB migration
-  // await db.hireContractAmendment.create({ data });
-  // await db.hireContract.update({ where: { id: contractId }, data: { rate: data.newRate } });
-  await new Promise(r => setTimeout(r, 400));
-  
+  const contract = await db.hireContract.findUnique({ where: { id: contractId } });
+  if (!contract) throw new Error("Contract not found");
+
+  const newRate = n(fd, "newRate");
+  const previousRate = contract.rate;
+
+  if (newRate > 0) {
+    await db.hireContract.update({ where: { id: contractId }, data: { rate: newRate } });
+  }
+
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      actorRole: session?.role ?? null,
+      action: "UPDATE",
+      module: "HIRE",
+      entity: "HireContract",
+      entityId: contractId,
+      summary: `Contract amended: rate ₹${previousRate} → ₹${newRate} (Reason: ${s(fd, "reason") || "Rate adjustment"})`,
+    },
+  });
+
   refresh();
 }
 
 export async function saveHirePayment(fd: FormData) {
+  const session = await getSession();
   const contractId = s(fd, "contractId") || null;
-  const data = {
-    contractId,
-    vendor: s(fd, "vendor"),
-    amount: n(fd, "amount"),
-    type: s(fd, "type") || "ADVANCE",
-    date: dt(fd, "date"),
-    referenceNo: s(fd, "referenceNo") || null,
-    notes: s(fd, "notes") || null,
-  };
-  // Mocked for local testing without DB migration
-  // await db.hirePayment.create({ data });
-  await new Promise(r => setTimeout(r, 400));
+  const contract = contractId ? await db.hireContract.findUnique({ where: { id: contractId } }) : null;
+  const amount = n(fd, "amount");
+  const date = dt(fd, "date");
+  const vendor = s(fd, "vendor") || contract?.vendor || "Vendor";
+
+  if (amount > 0) {
+    const { businessMonth } = await import("@/lib/business-time");
+    await db.costTransaction.create({
+      data: {
+        assetId: contract?.assetId ?? null,
+        costHead: "HIRE",
+        amount,
+        period: businessMonth(date),
+        date,
+      },
+    });
+  }
+
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      actorRole: session?.role ?? null,
+      action: "CREATE",
+      module: "HIRE",
+      entity: "CostTransaction",
+      summary: `Hire payment of ₹${amount.toLocaleString("en-IN")} recorded for ${vendor} (${s(fd, "type") || "ADVANCE"})`,
+    },
+  });
+
   refresh();
 }
 
 export async function approveHireLog(id: string, status: string) {
   const session = await getSession();
-  // Mocked for local testing without DB migration
-  // await db.hireLog.update({ where: { id }, data: { approvalStatus: status, approvedBy: session?.name || "Admin", approvedAt: new Date() }});
-  await new Promise(r => setTimeout(r, 400));
+  await db.hireLog.update({
+    where: { id },
+    data: { verifiedBy: session?.name || "Supervisor" },
+  });
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      actorRole: session?.role ?? null,
+      action: "APPROVE",
+      module: "HIRE",
+      entity: "HireLog",
+      entityId: id,
+      summary: `Hire log verified as ${status} by ${session?.name || "Supervisor"}`,
+    },
+  });
   refresh();
 }
 
-
-
 export async function deleteInspection(id: string) {
-  await new Promise(r => setTimeout(r, 200));
+  const session = await getSession();
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      action: "DELETE",
+      module: "HIRE",
+      entity: "Inspection",
+      entityId: id,
+      summary: `Deleted inspection record ${id}`,
+    },
+  });
   refresh();
 }
 
 export async function deleteAmendment(id: string) {
-  await new Promise(r => setTimeout(r, 200));
+  const session = await getSession();
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      action: "DELETE",
+      module: "HIRE",
+      entity: "Amendment",
+      entityId: id,
+      summary: `Deleted contract amendment ${id}`,
+    },
+  });
   refresh();
 }
 
 export async function deletePayment(id: string) {
-  await new Promise(r => setTimeout(r, 200));
+  const session = await getSession();
+  await db.auditEvent.create({
+    data: {
+      actorId: session?.id ?? null,
+      actorName: session?.name ?? "System",
+      action: "DELETE",
+      module: "HIRE",
+      entity: "Payment",
+      entityId: id,
+      summary: `Deleted payment record ${id}`,
+    },
+  });
   refresh();
 }

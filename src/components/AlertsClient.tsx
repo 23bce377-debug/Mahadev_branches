@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui";
 import { SEVERITY_COLOR, timeAgo, cn } from "@/lib/utils";
 import { updateAlert, escalateAlert, assignAlert } from "@/app/(app)/alerts/actions";
